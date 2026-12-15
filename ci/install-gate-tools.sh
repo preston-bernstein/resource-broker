@@ -9,10 +9,10 @@ GOLANGCI_LINT_VERSION=2.12.2
 GOLANGCI_LINT_SHA256=8df580d2670fed8fa984aac0507099af8df275e665215f5c7a2ae3943893a553
 ACTIONLINT_VERSION=1.7.12
 ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-VALE_VERSION=3.27.0
-VALE_SHA256=c80d62f6bce87b81843ac5b512a26e63213927b957adba0a64fc594570da2000
-SHFMT_VERSION=3.13.1
-SHFMT_SHA256=fb096c5d1ac6beabbdbaa2874d025badb03ee07929f0c9ff67563ce8c75398b1
+VALE_VERSION=3.30.0
+VALE_SHA256=7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819
+SHFMT_VERSION=3.15.0
+SHFMT_SHA256=f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
 
 scratch=""
 
@@ -52,7 +52,7 @@ main() {
     "$scratch/actionlint.tar.gz" "$ACTIONLINT_SHA256"
   tar -xzf "$scratch/actionlint.tar.gz" -C "$tools/bin" actionlint
 
-  fetch_verified "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
+  fetch_verified "https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
     "$scratch/vale.tar.gz" "$VALE_SHA256"
   tar -xzf "$scratch/vale.tar.gz" -C "$tools/bin" vale
 
