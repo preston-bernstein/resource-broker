@@ -54,11 +54,11 @@ jobs:
           TOOL_DIR: ${{ runner.temp }}/gate-tools
           WORKSPACE: ${{ github.workspace }}
         run: |
-          bash ci/install-gate-tools.sh "$TOOL_DIR"
+          bash .ci/install-gate-tools.sh "$TOOL_DIR"
           {
             echo "$TOOL_DIR/bin"
             echo "$TOOL_DIR/venv/bin"
-            echo "$WORKSPACE/ci/node_modules/.bin"
+            echo "$WORKSPACE/.ci/node_modules/.bin"
           } >> "$GITHUB_PATH"
 
       - name: Core gate

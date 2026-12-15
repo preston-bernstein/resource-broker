@@ -30,6 +30,6 @@ coverage.html
 .claude/
 docs/POLISH-*.md
 
-# Node tools for the gates (ci/package.json)
+# Node tools for the gates (.ci/package.json)
 node_modules/
 __pycache__/

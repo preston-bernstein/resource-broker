@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every gate that CI runs. Enable once per clone: git config core.hooksPath .githooks
-# Tool setup is in ci/install-gate-tools.sh. Never commit with --no-verify.
+# Tool setup is in .ci/install-gate-tools.sh. Never commit with --no-verify.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
