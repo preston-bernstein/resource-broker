@@ -88,8 +88,8 @@ func TestAcceptance_RoutingContentionBlocksAllConfiguredInstances(t *testing.T) 
 	// both hit the same mock handler.
 }
 
-// TestAcceptance_OneRouteBothLanesReachCorrectBackend proves docs/
-// per-model-backend-routing/steps.md's own Task 9 acceptance check outside
+// TestAcceptance_OneRouteBothLanesReachCorrectBackend proves the Task 9 acceptance check of the
+// per-model-backend-routing spec outside
 // of a contention scenario: with exactly one route configured, a request for
 // the routed model reaches the routed upstream and a request for an
 // unrouted model reaches the default upstream, on both the Interactive and

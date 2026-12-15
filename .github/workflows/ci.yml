@@ -76,5 +76,8 @@ jobs:
       - name: Writing gate
         run: bash scripts/writing-validate.sh
 
+      - name: Layout gate
+        run: bash scripts/layout-validate.sh
+
       - name: Logging gate
         run: python3 scripts/logging-check.py .

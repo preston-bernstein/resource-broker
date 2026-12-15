@@ -120,13 +120,13 @@ C-3. `docs/adr/0009-*.md` is a new one-page ADR, house style (decision + rationa
 
 C-4. `docs/adr/0002-stateless-http-bounded-wait.md` is amended in place (its status line updated, per change-control non-negotiable #4 — "superseded ADRs get a status line, never deletion"), noting it is now *also* superseded for the "arrives during yield" behavior of Batch-class Synchronous requests specifically, while the rest of its stateless-HTTP model remains in force.
 
-C-5. `CONTEXT.md` gains new vocabulary entries — at minimum **Park** (or **Parked request**) and **Drain burst** — each with an *Avoid* list, following the existing entry format exactly (see `Queue`, `Preemption` for the pattern), per change-control non-negotiable #3. "Park" must be defined distinctly from the existing "Queue" term (which already means the per-class scheduler waiter list in `internal/queue/scheduler.go`) so the two are never conflated in code comments, docs, or metric names.
+C-5. `docs/context.md` gains new vocabulary entries — at minimum **Park** (or **Parked request**) and **Drain burst** — each with an *Avoid* list, following the existing entry format exactly (see `Queue`, `Preemption` for the pattern), per change-control non-negotiable #3. "Park" must be defined distinctly from the existing "Queue" term (which already means the per-class scheduler waiter list in `internal/queue/scheduler.go`) so the two are never conflated in code comments, docs, or metric names.
 
 C-6. `go test ./...` and `go vet ./...` must not add any new failure beyond the pre-existing, tracked `internal/admin` failure (`broker-change-control` non-negotiable #1, weak point #4 in `broker-architecture-contract`) — run before and after, diff the failures, do not drive-by-fix `admin_test.go`. `go test -race ./...` across the full repo is a separate, additionally-required clean run (AC-22).
 
 C-7. No change to `internal/job`, `internal/schedule`, `internal/tdarr`, the `:11435` Interactive listener wiring, or Ollama itself.
 
-C-8. **Decided names.** Requirements above state required capabilities; the concrete identifiers are decided once, here, as the single source of truth for cross-document consistency (README, `deploy/broker.service`, `internal/config/config.go`, ADR-0009, and `CONTEXT.md` must all match these exactly):
+C-8. **Decided names.** Requirements above state required capabilities; the concrete identifiers are decided once, here, as the single source of truth for cross-document consistency (README, `deploy/broker.service`, `internal/config/config.go`, ADR-0009, and `docs/context.md` must all match these exactly):
   - **Env vars**: `BROKER_PARK_HOLD` (duration, default `600s`) · `BROKER_PARK_MAX_QUEUE` (int, default `32`; `0` = kill-switch per FR-13) · `BROKER_PARK_DRAIN_BURST` (int, default `8`, requests released per 1s drain-ticker interval per FR-6/FR-7).
   - **Metrics**: `broker_parked_depth{class="batch"}` (gauge) · `broker_park_wait_seconds_sum` / `broker_park_wait_seconds_count` · `broker_requests_total{class,outcome}` with new outcome label values `expired`, `park_rejected`, `canceled`, `crash_failed`.
   - **HTTP surface**: `X-Broker-Status` header values `deferred` (existing, reused for expiry per FR-4) and `crash_failed` (new, FR-9) · `Retry-After` (existing, reused).
@@ -170,7 +170,7 @@ AC-11. `BROKER_PARK_HOLD`, `BROKER_PARK_MAX_QUEUE`, `BROKER_PARK_DRAIN_BURST` ar
 
 AC-12. `docs/adr/0009-*.md` exists, one page, states the decision, and explicitly answers all three of ADR-0002's original objections (C-3) plus names rejected alternatives (e.g. unbounded park, no ceiling, immediate full-burst replay, event-callback release instead of polling). `docs/adr/0002-stateless-http-bounded-wait.md`'s status line is amended in place (C-4), not deleted.
 
-AC-13. `CONTEXT.md` contains new entries for **Park** (or **Parked request**) and **Drain burst**, each with an *Avoid* list, distinct from the existing **Queue** entry (C-5).
+AC-13. `docs/context.md` contains new entries for **Park** (or **Parked request**) and **Drain burst**, each with an *Avoid* list, distinct from the existing **Queue** entry (C-5).
 
 AC-14. A chaos/soak validation procedure is documented (runbook or `broker-validation-and-qa` addition): force contention (fake gaming process) mid-embed-burst against a running Broker and confirm zero LightRAG ingest failures across the yield window — the research doc's own "Next actions #3", carried into this spec as a concrete, checkable step rather than left implicit.
 

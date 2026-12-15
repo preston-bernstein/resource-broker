@@ -30,7 +30,7 @@ One detail worth knowing: Plex runs its transcoder binary for background mainten
 
 ## What it deliberately does not do
 
-Scope, stated up front so a change that fights it can be recognised early.
+Scope, stated up front so a change that fights it can be recognized early.
 
 - **It does not pause and resume a generation in progress.** There is no KV cache serialization. A request interrupted by a game is canceled and has to be retried; a durable job re-runs from the start rather than continuing. Doing it properly needs support inside Ollama, which is [an open request there](https://github.com/ollama/ollama/issues/17298).
 - **It arbitrates one machine's GPU.** Detection reads the local `/proc`, so it has no view of other hosts. It is not a cluster scheduler.
@@ -78,7 +78,7 @@ Note: the built binary and the systemd unit are still named `resource-broker`, f
 Read next:
 - [`docs/DESIGN.md`](docs/DESIGN.md) — the design
 - [`docs/adr/`](docs/adr/) — one architecture decision record per major decision
-- [`CONTEXT.md`](CONTEXT.md) — a glossary of every term this repo uses
+- [`docs/context.md`](docs/context.md) — a glossary of every term this repo uses
 
 ## Configuration and reference
 

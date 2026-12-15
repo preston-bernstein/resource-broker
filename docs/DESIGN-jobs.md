@@ -1,6 +1,6 @@
 # Durable Job system (design)
 
-**Status:** **Implemented** (2026-06-16) in `internal/job/` (store, service, worker, SSE, HTTP API) and wired into `cmd/broker`. Decisions: ADR-0006, ADR-0007. Supersedes ADR-0002 for long batch work. Glossary: see `Job`, `Queue`, `Position`, and `Synchronous request` in CONTEXT.md.
+**Status:** **Implemented** (2026-06-16) in `internal/job/` (store, service, worker, SSE, HTTP API) and wired into `cmd/broker`. Decisions: ADR-0006, ADR-0007. Supersedes ADR-0002 for long batch work. Glossary: see `Job`, `Queue`, `Position`, and `Synchronous request` in docs/context.md.
 
 This doc describes the Job system: a durable (it survives a Broker restart), observable queue for long batch inference work. It runs alongside the existing Synchronous request path from ADR-0001/0002, and the two share one scheduler.
 

@@ -63,7 +63,7 @@ type mediaContainer struct {
 // contend for the GPU. False positives from background maintenance never
 // appear here — Plex scopes this endpoint to real "Now Playing" activity.
 //
-// Audio-only playback is excluded. CONTEXT.md defines Contention as "gaming,
+// Audio-only playback is excluded. docs/context.md defines Contention as "gaming,
 // or Plex video transcoding"; music decoding never touches the GPU. Counting
 // it cost real work: on 2026-09-22 every Yield in a 48h window was
 // reason="plex" while the GPU sat at 3%, because someone was listening to

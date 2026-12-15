@@ -3,7 +3,7 @@
 docs/BUILD-PLAN.md
 
 # Local runtime config — real hosts/tokens go here, never in the repo.
-# See .env.example for the placeholder template.
+# See deploy/broker.env.example for the placeholder template.
 .env
 .env.local
 # Root-level local runtime/spool dir only (not internal/queue, the Go package)
@@ -32,3 +32,4 @@ docs/POLISH-*.md
 
 # Node tools for the gates (ci/package.json)
 node_modules/
+__pycache__/

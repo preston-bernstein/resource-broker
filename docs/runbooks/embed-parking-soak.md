@@ -28,7 +28,7 @@ This is a chaos/soak test: a controlled test that forces a real failure conditio
      -H "Authorization: Bearer $BROKER_CONTROL_TOKEN" \
      -d '{"mode":"yield"}'
    ```
-   The Broker switches to yield state immediately (see `internal/yield/yield.go:applyLocked`). Any embedding calls already in flight are preempted.
+   The Broker switches to yield state immediately (see `applyLocked` in `internal/yield/yield.go`). Any embedding calls already in flight are preempted.
 
 2. **Watch parking build up** (a 15–30 second window, with yield still on):
    - LightRAG's next burst of embedding requests reaches the Broker's `:11436` batch gate.
@@ -82,7 +82,7 @@ If parking misbehaves during the soak — for example, parked requests get stuck
    ```
    This reverts the Broker to its earlier behavior: an immediate `503` for batch requests during a yield, instead of parking them. If LightRAG's ingest failures come back at this point, that confirms the problem is specific to parking, not some unrelated system issue.
 
-2. **If that does not stabilize things**, revert the commits in reverse order (from Step 10 back to Step 1), following the rollback plan in `docs/embed-lane-parking/steps.md`.
+2. **If that does not stabilize things**, revert the embed-lane parking commits in reverse order (find them with `git log --oneline -- internal/queue`).
 
 ## Notes
 

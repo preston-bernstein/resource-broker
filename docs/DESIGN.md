@@ -1,6 +1,6 @@
 # Broker v2 design (HTTP-fronting, Go)
 
-**Status:** Planned. Output of a design grill (2026-06-15) — a structured review session that stress-tests a design before it is built. Supersedes the Bash V3 daemon for the HTTP path. See `CONTEXT.md` for vocabulary and `docs/adr/0001–0003` for the load-bearing decisions. Driven by internal-monitor-app ADR-0006 (a multi-profile pipeline that needs a shared GPU).
+**Status:** Planned. Output of a design grill (2026-06-15) — a structured review session that stress-tests a design before it is built. Supersedes the Bash V3 daemon for the HTTP path. See `docs/context.md` for vocabulary and `docs/adr/0001–0003` for the load-bearing decisions. Driven by internal-monitor-app ADR-0006 (a multi-profile pipeline that needs a shared GPU).
 
 ## Why v2
 

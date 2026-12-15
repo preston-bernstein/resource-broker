@@ -47,7 +47,7 @@ func gatedFront(t *testing.T, upstream *httptest.Server, adm queue.Admission) *h
 // before next runs, per gate.go) and, since this is a chunked NDJSON
 // response, as the authoritative final-outcome trailer. Gate's trailer logic
 // reads context/serve state, not what next wrote, so this proves the
-// composition, not new behavior in either package (steps.md's "no new
+// composition, not new behavior in either package (the spec's "no new
 // production code expected" premise for this task).
 func TestGateOpenAIHandler_SuccessStreaming_HeadersAndTrailer(t *testing.T) {
 	front := gatedFront(t, sseUpstream(t, sseDelta("Hi"), sseStop(1), sseDone), alwaysServeAdm{})
