@@ -40,18 +40,24 @@ COMPOSE = re.compile(r"^(docker-)?compose[^/]*\.ya?ml$")
 OPT_IN = re.compile(r"""observability\.logs["']?\s*[:=]\s*["']?true\b""")
 
 
+def finding(rule: str, where: str, what: str, hint: str) -> str:
+    """One finding line for an agent: `<rule-id> <path>[:line] <what>; fix: <hint>`."""
+    return f"{rule} {where} {what}; fix: {hint}"
+
+
 def _required_problems(obj: dict, where: str) -> list[str]:
-    return [f"{where}: missing required field {key}" for key in REQUIRED if obj.get(key) in (None, "")]
+    return [finding("log-canonical-line", where, f"missing required field {key}", "add the field to the log line")
+            for key in REQUIRED if obj.get(key) in (None, "")]
 
 
 def _field_problems(obj: dict, where: str) -> list[str]:
     problems = _required_problems(obj, where)
     if "ts" in obj and not (isinstance(obj["ts"], str) and TS.match(obj["ts"])):
-        problems.append(f"{where}: ts must be RFC3339 UTC like 2026-11-14T14:32:07Z")
+        problems.append(finding("log-canonical-line", where, "ts is not RFC3339 UTC", "write it like 2026-11-14T14:32:07Z"))
     if obj.get("level") not in LEVELS and obj.get("level") not in (None, ""):
-        problems.append(f"{where}: level {obj['level']!r} must be one of {sorted(LEVELS)}")
+        problems.append(finding("log-level-vocabulary", where, f"level {obj['level']!r} is not allowed", f"use one of {sorted(LEVELS)}"))
     if obj.get("event") and not (isinstance(obj["event"], str) and EVENT.match(obj["event"])):
-        problems.append(f"{where}: event {obj['event']!r} must be dot-namespaced like batch.completed")
+        problems.append(finding("log-event-names", where, f"event {obj['event']!r} is not dot-namespaced", "name it like batch.completed"))
     return problems
 
 
@@ -59,11 +65,11 @@ def _outcome_problems(obj: dict, where: str) -> list[str]:
     problems = []
     outcome = obj.get("outcome")
     if outcome is not None and outcome not in OUTCOMES:
-        problems.append(f"{where}: outcome {outcome!r} must be one of {sorted(OUTCOMES)}")
+        problems.append(finding("log-closing-line", where, f"outcome {outcome!r} is not allowed", f"use one of {sorted(OUTCOMES)}"))
     elif outcome in ("partial", "failed"):
         for key in ("err_type", "err_msg"):
             if not obj.get(key):
-                problems.append(f"{where}: outcome {outcome} needs {key}")
+                problems.append(finding("log-closing-line", where, f"outcome {outcome} has no {key}", f"add {key} to the closing line"))
     return problems
 
 
@@ -78,7 +84,7 @@ def check_lines(path: Path) -> list[str]:
             obj = None
         where = f"{path.name}:{n}"
         if not isinstance(obj, dict):
-            problems.append(f"{where}: not a JSON object")
+            problems.append(finding("log-canonical-line", where, "not a JSON object", "print one JSON object per line"))
             continue
         problems += _field_problems(obj, where)
         problems += _outcome_problems(obj, where)
@@ -132,12 +138,13 @@ def check_compose(path: Path, root: Path) -> list[str]:
     problems, rel = [], path.relative_to(root).as_posix()
     for name, n, block in services(path.read_text()):
         if OPT_IN.search(block):
-            problems.append(f'{rel}:{n}: service {name} sets observability.logs "true"; the collector ships every '
-                            'container now, so it does nothing. Remove it, or use "false" to opt out')
+            problems.append(finding("log-no-stale-opt-in-label", f"{rel}:{n}", f'service {name} sets observability.logs "true", which does nothing now',
+                                 'remove it, or use "false" to opt out; the collector ships every container'))
         if re.search(r"<<:\s*\*", block) or re.search(r"#\s*log-allow:\s*rotation\s+\S+", block):
             continue
         if "max-size" not in block:
-            problems.append(f"{rel}:{n}: service {name} has no logging options max-size (log rotation)")
+            problems.append(finding("log-compose-rotation", f"{rel}:{n}", f"service {name} has no logging options max-size",
+                                 "set logging: driver: json-file with max-size and max-file"))
     return problems
 
 
@@ -151,7 +158,7 @@ def load_allow(root: Path):
                 continue
             parts = line.split(None, 1)
             if len(parts) < 2:
-                problems.append(f".logging-allow:{n}: needs `<glob> <reason>`, the reason is required")
+                problems.append(finding("log-no-bare-print", f".logging-allow:{n}", "waiver has no reason", "write `<glob> <reason>`"))
             else:
                 globs.append(parts[0])
     return globs, problems
@@ -169,7 +176,7 @@ def check_python(path: Path, root: Path) -> list[str]:
         context = line + "\n" + (lines[n - 2] if n > 1 else "")
         if re.search(r"#\s*log-allow:\s*print\s+\S+", context):
             continue
-        problems.append(f"{rel}:{n}: bare print(); use the JSON logger (or `# log-allow: print <reason>`)")
+        problems.append(finding("log-no-bare-print", f"{rel}:{n}", "bare print()", "use the JSON logger (or `# log-allow: print <reason>`)"))
     return problems
 
 

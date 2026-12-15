@@ -138,6 +138,9 @@ func TestServeChat_ContextCancellationMidStream(t *testing.T) {
 	// A write after the front-to-upstream connection was torn down by the
 	// canceled context is expected to be a no-op/error, never a panic.
 	upstream := holdingUpstream(t, release, sseDelta("world"))
+	// Release the upstream only at cleanup. Releasing right after cancel let it send its final chunk first, so the read
+	// below sometimes succeeded. Cleanups run last-in first-out, so this runs before the upstream server closes.
+	t.Cleanup(func() { close(release) })
 	front := frontFor(t, upstream, "")
 
 	baseGoroutines := runtime.NumGoroutine()
@@ -152,8 +155,7 @@ func TestServeChat_ContextCancellationMidStream(t *testing.T) {
 			t.Fatalf("line1 done = %v, want false", chunk1["done"])
 		}
 
-		cancel()       // simulate the client disconnecting mid-stream
-		close(release) // let the mock upstream's handler goroutine exit
+		cancel() // simulate the client disconnecting mid-stream
 
 		// The connection must be torn down promptly (not hang) once the
 		// client's context is canceled.

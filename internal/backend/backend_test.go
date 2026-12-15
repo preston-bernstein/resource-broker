@@ -11,29 +11,51 @@ import (
 	"github.com/preston-bernstein/resource-broker/internal/ollama"
 )
 
-// TestNewOllamaBackendReturnsNonNil verifies that New() with a valid
-// UPSTREAM_BACKEND=ollama config returns a non-nil Backend, non-nil concrete
-// type, and nil error.
-func TestNewOllamaBackendReturnsNonNil(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer mock.Close()
+// okHandler answers every request with 200 and no body.
+func okHandler(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
+
+// pathHandler answers 200 with body only for path, and an implicit 200 empty reply otherwise.
+func pathHandler(path, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == path {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(body))
+		}
+	}
+}
+
+// newFactoryBackend builds a backend through New() for kind ("ollama" or "openai") against a mock upstream.
+func newFactoryBackend(t *testing.T, kind string, upstream http.HandlerFunc) Backend {
+	t.Helper()
+	mock := httptest.NewServer(upstream)
+	t.Cleanup(mock.Close)
 
 	u, err := url.Parse(mock.URL)
 	if err != nil {
 		t.Fatalf("parse mock url: %v", err)
 	}
 
-	cfg := &config.Config{
-		UpstreamBackend: "ollama",
-		OllamaURL:       u,
+	cfg := &config.Config{UpstreamBackend: kind}
+	if kind == "ollama" {
+		cfg.OllamaURL = u
+	} else {
+		cfg.UpstreamURL = u
 	}
 
 	be, err := New(cfg)
 	if err != nil {
-		t.Fatalf("New(ollama) = %v, want nil error", err)
+		t.Fatalf("New(%s) = %v, want nil error", kind, err)
 	}
+	return be
+}
+
+// TestNewOllamaBackendReturnsNonNil verifies that New() with a valid
+// UPSTREAM_BACKEND=ollama config returns a non-nil Backend, non-nil concrete
+// type, and nil error.
+func TestNewOllamaBackendReturnsNonNil(t *testing.T) {
+	be := newFactoryBackend(t, "ollama", okHandler)
 	if be == nil {
 		t.Fatal("New(ollama) = nil, want non-nil Backend")
 	}
@@ -52,28 +74,7 @@ func TestNewOllamaBackendReturnsNonNil(t *testing.T) {
 // UPSTREAM_BACKEND=openai config returns a non-nil Backend, non-nil concrete
 // type, and nil error.
 func TestNewOpenAIBackendReturnsNonNil(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/models" {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"data":[]}`))
-		}
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "openai",
-		UpstreamURL:     u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(openai) = %v, want nil error", err)
-	}
+	be := newFactoryBackend(t, "openai", pathHandler("/v1/models", `{"data":[]}`))
 	if be == nil {
 		t.Fatal("New(openai) = nil, want non-nil Backend")
 	}
@@ -91,27 +92,7 @@ func TestNewOpenAIBackendReturnsNonNil(t *testing.T) {
 // TestOllamaBackendUnloaderNonNil verifies that the ollama backend's
 // Unloader() returns a non-nil value (specifically *ollama.Client).
 func TestOllamaBackendUnloaderNonNil(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "ollama",
-		OllamaURL:       u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(ollama): %v", err)
-	}
-
-	unloader := be.Unloader()
+	unloader := newFactoryBackend(t, "ollama", okHandler).Unloader()
 	if unloader == nil {
 		t.Fatal("ollama backend Unloader() = nil, want non-nil")
 	}
@@ -127,27 +108,7 @@ func TestOllamaBackendUnloaderNonNil(t *testing.T) {
 // type — not a typed-nil pointer. This is the critical regression test for
 // the typed-nil safety requirement documented in plan.md.
 func TestOpenAIBackendUnloaderIsTrueNil(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "openai",
-		UpstreamURL:     u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(openai): %v", err)
-	}
-
-	unloader := be.Unloader()
+	unloader := newFactoryBackend(t, "openai", okHandler).Unloader()
 	if unloader != nil {
 		t.Fatalf("openai backend Unloader() = %#v, want a true nil interface value (typed-nil regression — see plan.md's Typed-nil safety note)", unloader)
 	}
@@ -176,128 +137,34 @@ func TestNewInvalidBackendErrors(t *testing.T) {
 	}
 }
 
-// TestOllamaBackendProxyReturnsHandler verifies that the ollama backend's
-// Proxy() method returns a non-nil http.Handler (the reverse proxy).
-func TestOllamaBackendProxyReturnsHandler(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "ollama",
-		OllamaURL:       u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(ollama): %v", err)
-	}
-
-	proxy := be.Proxy()
-	if proxy == nil {
-		t.Fatal("ollama backend Proxy() = nil, want non-nil http.Handler")
+// TestBackendProxyReturnsHandler verifies that each backend's Proxy() method
+// returns a non-nil http.Handler (the reverse proxy for ollama, the
+// translating handler for openai).
+func TestBackendProxyReturnsHandler(t *testing.T) {
+	for _, kind := range []string{"ollama", "openai"} {
+		t.Run(kind, func(t *testing.T) {
+			if proxy := newFactoryBackend(t, kind, okHandler).Proxy(); proxy == nil {
+				t.Fatalf("%s backend Proxy() = nil, want non-nil http.Handler", kind)
+			}
+		})
 	}
 }
 
-// TestOpenAIBackendProxyReturnsHandler verifies that the openai backend's
-// Proxy() method returns a non-nil http.Handler (the translating handler).
-func TestOpenAIBackendProxyReturnsHandler(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
+// TestBackendReachableViaFactory verifies that each backend wired by the
+// factory has a working Reachable() method (complementary to the detailed
+// Reachable tests in ollama_backend_test.go and openai_backend_test.go, this
+// confirms the factory wires it correctly).
+func TestBackendReachableViaFactory(t *testing.T) {
+	cases := map[string]http.HandlerFunc{
+		"ollama": pathHandler("/api/ps", `{"models":[]}`),
+		"openai": pathHandler("/v1/models", `{"data":[]}`),
 	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "openai",
-		UpstreamURL:     u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(openai): %v", err)
-	}
-
-	proxy := be.Proxy()
-	if proxy == nil {
-		t.Fatal("openai backend Proxy() = nil, want non-nil http.Handler")
-	}
-}
-
-// TestOllamaBackendReachableViaFactory verifies that the ollama backend
-// wired by the factory has a working Reachable() method (complementary to
-// the detailed Reachable tests in ollama_backend_test.go, this confirms
-// the factory wires it correctly).
-func TestOllamaBackendReachableViaFactory(t *testing.T) {
-	// Live upstream mock.
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/ps" {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"models":[]}`))
-		}
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "ollama",
-		OllamaURL:       u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(ollama): %v", err)
-	}
-
-	if err := be.Reachable(context.Background()); err != nil {
-		t.Errorf("ollama Reachable() on live mock = %v, want nil", err)
-	}
-}
-
-// TestOpenAIBackendReachableViaFactory verifies that the openai backend
-// wired by the factory has a working Reachable() method (complementary to
-// the detailed Reachable tests in openai_backend_test.go, this confirms
-// the factory wires it correctly).
-func TestOpenAIBackendReachableViaFactory(t *testing.T) {
-	// Live upstream mock.
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/models" {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"data":[]}`))
-		}
-	}))
-	defer mock.Close()
-
-	u, err := url.Parse(mock.URL)
-	if err != nil {
-		t.Fatalf("parse mock url: %v", err)
-	}
-
-	cfg := &config.Config{
-		UpstreamBackend: "openai",
-		UpstreamURL:     u,
-	}
-
-	be, err := New(cfg)
-	if err != nil {
-		t.Fatalf("New(openai): %v", err)
-	}
-
-	if err := be.Reachable(context.Background()); err != nil {
-		t.Errorf("openai Reachable() on live mock = %v, want nil", err)
+	for kind, upstream := range cases {
+		t.Run(kind, func(t *testing.T) {
+			be := newFactoryBackend(t, kind, upstream)
+			if err := be.Reachable(context.Background()); err != nil {
+				t.Errorf("%s Reachable() on live mock = %v, want nil", kind, err)
+			}
+		})
 	}
 }

@@ -55,8 +55,8 @@ def job_blocks(lines: list[str]) -> list[tuple[str, int, int]]:
     return jobs
 
 
-Finding = tuple[int, str]
-INJECTION = "script injection: untrusted context inside a run/script body; pass it through `env:` and read $VAR"
+Finding = tuple[int, str, str, str]      # line index, rule id, what, fix hint
+INJECTION = ("gha-script-injection", "untrusted context inside a run/script body", "pass it through `env:` and read $VAR")
 
 
 def _permission_findings(lines: list[str], jobs: list[tuple[str, int, int]]) -> list[Finding]:
@@ -65,9 +65,10 @@ def _permission_findings(lines: list[str], jobs: list[tuple[str, int, int]]) -> 
     if not top_perm:
         for jname, start, end in jobs:
             if not any(re.match(r"^ {4}permissions\s*:", l) for l in lines[start:end]):
-                out.append((start, f"job '{jname}' has no permissions (set `permissions:` at the top level, read-only by default)"))
+                out.append((start, "gha-token-permissions", f"job '{jname}' has no permissions",
+                            "set `permissions:` at the top level, read-only by default"))
         if not jobs:
-            out.append((0, "no permissions set (add a top-level `permissions: contents: read`)"))
+            out.append((0, "gha-token-permissions", "no permissions set", "add a top-level `permissions: contents: read`"))
     return out
 
 
@@ -79,7 +80,7 @@ def _timeout_findings(lines: list[str], jobs: list[tuple[str, int, int]]) -> lis
         if any(re.match(r"^ {4}uses\s*:", l) for l in block):
             continue
         if not any(re.match(r"^ {4}timeout-minutes\s*:", l) for l in block):
-            out.append((start, f"job '{jname}' has no timeout-minutes"))
+            out.append((start, "gha-job-timeouts", f"job '{jname}' has no timeout-minutes", "set timeout-minutes on the job"))
     return out
 
 
@@ -112,14 +113,16 @@ def _checkout_span(lines: list[str], i: int, has_dash: bool) -> tuple[int, int]:
 def _uses_findings(lines: list[str], i: int, m: re.Match) -> list[Finding]:
     out: list[Finding] = []
     ref = m.group(3)
-    if not (ref.startswith("./") or ref.startswith("docker://")):
+    if not ref.startswith(("./", "$/", "docker://")):      # `$/` is GitHub's self-repository form
         version = ref.split("@", 1)[1] if "@" in ref else ""
         if not SHA_RE.fullmatch(version):
-            out.append((i, f"action '{ref}' is not pinned to a full commit SHA (pin it and keep the version in a comment)"))
+            out.append((i, "gha-pin-sha", f"action '{ref}' is not pinned to a full commit SHA",
+                        "pin it to the SHA and keep the version in a comment"))
     if ref.startswith("actions/checkout@"):
         start, end = _checkout_span(lines, i, bool(m.group(2)))
         if not any(re.search(r"persist-credentials\s*:\s*false", l) for l in lines[start:end]):
-            out.append((i, "actions/checkout without `persist-credentials: false` leaves the token on disk for later steps"))
+            out.append((i, "gha-checkout-no-persist", "actions/checkout without `persist-credentials: false` leaves the token on disk",
+                        "add `persist-credentials: false` under `with:`"))
     return out
 
 
@@ -131,10 +134,10 @@ def _run_findings(lines: list[str], i: int, r: re.Match) -> list[Finding]:
         j = i + 1
         while j < len(lines) and (not lines[j].strip() or indent(lines[j]) > key_indent):
             if UNTRUSTED.search(lines[j]):
-                out.append((j, INJECTION))
+                out.append((j, *INJECTION))
             j += 1
     elif UNTRUSTED.search(rest):
-        out.append((i, INJECTION))
+        out.append((i, *INJECTION))
     return out
 
 
@@ -143,10 +146,11 @@ def _line_findings(lines: list[str], i: int) -> list[Finding]:
     stripped = code_part(line)
     out: list[Finding] = []
     if re.search(r"\bpull_request_target\b", stripped) and "gha-allow: pull_request_target" not in line:
-        out.append((i, "pull_request_target trigger (runs with secrets on fork code); use pull_request, or justify with "
-                       "`# gha-allow: pull_request_target <reason>`"))
+        out.append((i, "gha-no-pull-request-target", "pull_request_target trigger runs with secrets on fork code",
+                    "use pull_request, or justify with `# gha-allow: pull_request_target <reason>`"))
     if re.match(r"^\s*secrets\s*:\s*inherit\b", stripped):
-        out.append((i, "secrets: inherit passes every secret to the called workflow; pass only the ones it needs"))
+        out.append((i, "gha-no-secrets-inherit", "secrets: inherit passes every secret to the called workflow",
+                    "pass only the secrets it needs"))
     m = USES_RE.match(line)
     if m:
         out += _uses_findings(lines, i, m)
@@ -162,7 +166,7 @@ def check_workflow(path: Path) -> list[str]:
     findings = _permission_findings(lines, jobs) + _timeout_findings(lines, jobs)
     for i in range(len(lines)):
         findings += _line_findings(lines, i)
-    return [f"{path.name}:{i + 1}: {msg}" for i, msg in findings]
+    return [f"{rule} .github/workflows/{path.name}:{i + 1} {what}; fix: {hint}" for i, rule, what, hint in findings]
 
 
 def check_dependabot(root: Path) -> list[str]:
@@ -171,8 +175,10 @@ def check_dependabot(root: Path) -> list[str]:
         if f.is_file():
             if re.search(r"package-ecosystem\s*:\s*['\"]?github-actions", f.read_text()):
                 return []
-            return [f"{name}: no `package-ecosystem: github-actions` entry, so pinned SHAs will go stale"]
-    return ["dependabot: .github/dependabot.yml is missing; add the github-actions ecosystem to keep SHA pins current"]
+            return [f"gha-dependabot-pins .github/{name} no `package-ecosystem: github-actions` entry, so pinned SHAs will go stale; "
+                    "fix: add the github-actions ecosystem"]
+    return ["gha-dependabot-pins .github/dependabot.yml is missing, so pinned SHAs will go stale; "
+            "fix: add .github/dependabot.yml with the github-actions ecosystem"]
 
 
 def main(argv: list[str]) -> int:

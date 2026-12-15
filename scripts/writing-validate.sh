@@ -70,7 +70,7 @@ while IFS= read -r f; do
   printf '%s' "$f" | grep -Eq "$SKIP" && continue
   skip=0
   # shellcheck disable=SC2254  # .writing-allow entries are globs on purpose
-  for pat in "${allow[@]+"${allow[@]}"}"; do case "$f" in $pat) skip=1 ;; esac done
+  for pat in "${allow[@]+"${allow[@]}"}"; do case "$f" in $pat) skip=1 ;; esac; done
   [ "$skip" = 1 ] || files+=("$f")
 done <<<"$source_list"
 
@@ -78,4 +78,10 @@ if [ "${#files[@]}" -eq 0 ]; then
   echo "writing-validate: no prose or source files to check"
   exit 0
 fi
-"$VALE" "${CONFIG[@]+"${CONFIG[@]}"}" --minAlertLevel=warning --no-wrap "${files[@]}"
+vale_status=0
+"$VALE" "${CONFIG[@]+"${CONFIG[@]}"}" --minAlertLevel=warning --no-wrap "${files[@]}" || vale_status=$?
+if [ "$vale_status" -ne 0 ]; then
+  # A finding line for an agent: <rule-id> <path>[:line] <what>; fix: <hint>. The Vale rule name is in its own output above.
+  printf '%s . vale reported findings (its output is above); fix: rewrite each flagged passage; the rule name after the level says why\n' writing-one-gate >&2
+  exit "$vale_status"
+fi

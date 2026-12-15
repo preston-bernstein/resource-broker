@@ -22,6 +22,17 @@ WORSE = ("ccn", "length", "param", "nd", "cognitive")
 LINE = re.compile(r"^(?P<path>.+?):(?P<line>\d+): warning: (?P<name>.+?) has (?P<rest>.*)$")
 PAIR = re.compile(r"(\d+) (NLOC|CCN|token|PARAM|length|ND|cognitive)")
 DEFAULT_BASELINE = ".core-baseline.json"
+RULE_OF = {"ccn": "core-cyclomatic-10", "length": "core-function-length-50", "param": "core-params-4",
+           "nd": "core-nesting-4", "cognitive": "core-cognitive-15"}
+FIX_OF = {"ccn": "split the function by decision, or use a lookup table", "length": "extract the steps into smaller functions",
+          "param": "group the values that travel together into one type", "nd": "return early with guard clauses",
+          "cognitive": "flatten nesting with guard clauses, then split the function"}
+
+
+def finding(metric, key, what):
+    """One finding line for an agent: `<rule-id> <path> <what>; fix: <hint>`."""
+    path, _, name = key.partition("::")
+    return "%s %s %s: %s; fix: %s" % (RULE_OF[metric], path, name, what, FIX_OF[metric])
 
 
 def _lizard_cmd(args):
@@ -72,16 +83,21 @@ def load_baseline(path):
     return data
 
 
-def compare(found, baseline):
+def over_metric(m, limits):
+    """The first metric of a function that is past its limit (ccn when lizard's -w line shows none of them)."""
+    return next((k for k in WORSE if m.get(k, 0) > limits[k]), "ccn")
+
+
+def compare(found, baseline, limits):
     problems = []
     for key, m in sorted(found.items()):
         old = baseline.get(key)
         if old is None:
-            problems.append("new over-limit function: %s (%s)" % (key, ", ".join("%s %d" % (k, m[k]) for k in WORSE if k in m)))
+            problems.append(finding(over_metric(m, limits), key, "new over-limit function (%s)" % ", ".join("%s %d" % (k, m[k]) for k in WORSE if k in m)))
             continue
         for k in WORSE:
             if m.get(k, 0) > old.get(k, 0):
-                problems.append("worse: %s %s %d > baseline %d" % (key, k, m[k], old.get(k, 0)))
+                problems.append(finding(k, key, "worse than the baseline: %s %d > %d" % (k, m[k], old.get(k, 0))))
     return problems
 
 
@@ -112,13 +128,14 @@ def main(argv):
     found = run_lizard(args, args.root)
     if args.write:
         return _write_baseline(found, path)
+    limits = {"ccn": args.ccn, "length": args.length, "param": args.params, "nd": args.nesting, "cognitive": args.cognitive}
     baseline = load_baseline(path)["functions"] if Path(path).is_file() else {}
     if not baseline:
-        problems = ["over-limit function: %s" % k for k in sorted(found)]
+        problems = [finding(over_metric(found[k], limits), k, "over-limit function") for k in sorted(found)]
     else:
-        problems = compare(found, baseline)
+        problems = compare(found, baseline, limits)
     for line in problems:
-        print("core-lizard: " + line)
+        print(line)
     return 1 if problems else 0
 
 
