@@ -4,7 +4,7 @@ last-reviewed: 2026-12-15
 
 Run the gates before you say a task is done. CI and `.githooks/pre-commit` run the same commands.
 Enable the hook once per clone: `git config core.hooksPath .githooks`. Never commit with `--no-verify`.
-Install the gate tools with `bash ci/install-gate-tools.sh <dir>`, then put `<dir>/bin`, `<dir>/venv/bin` and `ci/node_modules/.bin` on PATH.
+Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<dir>/bin`, `<dir>/venv/bin` and `.ci/node_modules/.bin` on PATH.
 
 ## Core rules
 
@@ -23,6 +23,7 @@ Install the gate tools with `bash ci/install-gate-tools.sh <dir>`, then put `<di
 ## Go rules
 
 - The Go gate is `bash scripts/go-validate.sh` (go mod verify, gofmt, go vet, golangci-lint, go test -race).
+- The dependency gate is `bash scripts/core-logic-validate.sh`. The contract is `.go-arch-lint.yml`: each package under `internal/` is one component, and a new import between components needs a line there. The core packages (`inference`, `schedule`) do no I/O; depguard in `.golangci.yml` enforces it.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`. Compare with `errors.Is` and `errors.As`.
 - `ctx context.Context` is the first parameter. Use `http.NewRequestWithContext`.
 - Every goroutine has a way to stop and something waits for it. No `init()` functions.

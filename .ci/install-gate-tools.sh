@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs the tools the gates in scripts/ need, at pinned versions, into a tool directory.
 # Python tools install from a hash lock. Node tools install from package-lock.json. Binaries are
-# checked against a SHA-256 before they are unpacked. Usage: ci/install-gate-tools.sh <tool-dir>
-# Then add <tool-dir>/bin, <tool-dir>/venv/bin and ci/node_modules/.bin to PATH.
+# checked against a SHA-256 before they are unpacked. Usage: .ci/install-gate-tools.sh <tool-dir>
+# Then add <tool-dir>/bin, <tool-dir>/venv/bin and .ci/node_modules/.bin to PATH.
 set -euo pipefail
 
 GOLANGCI_LINT_VERSION=2.12.2
@@ -17,6 +17,8 @@ TRIVY_VERSION=0.77.0
 TRIVY_SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 SHFMT_VERSION=3.15.0
 SHFMT_SHA256=f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
+GO_ARCH_LINT_VERSION=1.19.3
+GO_ARCH_LINT_SHA256=fe51282173046a0f2d6f97a5d54505bef7e85fbb2090d411e74cbc8a31182db5
 
 scratch=""
 
@@ -44,8 +46,8 @@ main() {
   tools="$(cd "$tools" && pwd)"
 
   python3 -m venv "$tools/venv"
-  "$tools/venv/bin/python" -m pip install --quiet --require-hashes -r "$root/ci/gate-tools.lock"
-  npm ci --prefix "$root/ci" --ignore-scripts --no-audit --no-fund --silent
+  "$tools/venv/bin/python" -m pip install --quiet --require-hashes -r "$root/.ci/gate-tools.lock"
+  npm ci --prefix "$root/.ci" --ignore-scripts --no-audit --no-fund --silent
 
   fetch_verified "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz" \
     "$scratch/golangci-lint.tar.gz" "$GOLANGCI_LINT_SHA256"
@@ -70,6 +72,9 @@ main() {
   fetch_verified "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
     "$scratch/trivy.tar.gz" "$TRIVY_SHA256"
   tar -xzf "$scratch/trivy.tar.gz" -C "$tools/bin" trivy
+  fetch_verified "https://github.com/fe3dback/go-arch-lint/releases/download/v${GO_ARCH_LINT_VERSION}/go-arch-lint_${GO_ARCH_LINT_VERSION}_linux_amd64.tar.gz" \
+    "$scratch/go-arch-lint.tar.gz" "$GO_ARCH_LINT_SHA256"
+  tar -xzf "$scratch/go-arch-lint.tar.gz" -C "$tools/bin" go-arch-lint
   log "installed into $tools"
 }
 
