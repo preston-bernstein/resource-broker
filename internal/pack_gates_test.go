@@ -21,7 +21,7 @@ var packScripts = map[string]string{
 	"writing":         "writing-validate.sh",
 	"github-actions":  "gha-validate.sh",
 	"go":              "go-validate.sh",
-	"logging":         "logging-check.py",
+	"logging":         "logging-validate.sh",
 	"shell":           "shell-validate.sh",
 }
 

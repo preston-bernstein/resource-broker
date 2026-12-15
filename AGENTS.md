@@ -57,7 +57,7 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 
 ## Logging rules
 
-- The logging check is `python3 scripts/logging-check.py .`.
+- The logging gate is `bash scripts/logging-validate.sh` (log lines, Compose rotation, metrics and SLO checks).
 - The JSON logger is `newLogger` in `cmd/broker/main.go`. It sets `schema_version`, `ts`, `level` and `service`.
 - Known gap: the `slog` call sites do not set `event` or `run_id` yet. Do not add log lines without them.
 - Never log tokens, passwords, request or response bodies, or email addresses.

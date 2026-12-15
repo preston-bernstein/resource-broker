@@ -14,4 +14,4 @@ bash scripts/writing-validate.sh
 bash scripts/layout-validate.sh
 bash scripts/repo-governance-validate.sh
 bash scripts/supply-chain-validate.sh
-python3 scripts/logging-check.py .
+bash scripts/logging-validate.sh
