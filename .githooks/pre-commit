@@ -6,6 +6,7 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 bash scripts/core-validate.sh
+bash scripts/git-workflow-validate.sh
 bash scripts/gha-validate.sh
 bash scripts/shell-validate.sh
 bash scripts/go-validate.sh
