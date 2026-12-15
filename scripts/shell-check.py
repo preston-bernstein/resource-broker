@@ -47,7 +47,7 @@ def load_skips(root: Path):
                 continue
             parts = line.split(None, 1)
             if len(parts) < 2:
-                problems.append(f".shell-allow:{n}: needs `<glob> <reason>`, the reason is required")
+                problems.append(f"sh-one-gate-command .shell-allow:{n} waiver has no reason; fix: write `<glob> <reason>`")
             else:
                 globs.append(parts[0])
     return globs, problems
@@ -82,8 +82,10 @@ def scrub(line: str) -> str:
     return re.sub(r"(^|\s)#.*$", "", line)
 
 
-def _msg(rel: Path, n: int, msg: str) -> str:
-    return f"{rel}:{n}: {msg}" if n else f"{rel}: {msg}"
+def _msg(rel: Path, n: int, finding: tuple[str, str, str]) -> str:
+    """One finding line for an agent: `<rule-id> <path>[:line] <what>; fix: <hint>`."""
+    rule, what, hint = finding
+    return f"{rule} {rel}:{n} {what}; fix: {hint}" if n else f"{rule} {rel} {what}; fix: {hint}"
 
 
 def _strict_mode_ok(code: list[str]) -> bool:
@@ -109,36 +111,38 @@ def _unpinned_pip(shown: str, allow: set[str]) -> bool:
     return not re.search(r"--require-hashes|install\s+(-\S+\s+)*pip(\s|$)", shown)
 
 
-def _line_problems(c: str, shown: str, allow: set[str]) -> list[str]:
-    """The messages for one scrubbed line `c` (`shown` is its raw text), in the order they are reported."""
-    found: list[str] = []
+def _line_problems(c: str, shown: str, allow: set[str]) -> list[tuple[str, str, str]]:
+    """The (rule, what, hint) for one scrubbed line `c` (`shown` is its raw text), in the order they are reported."""
+    found: list[tuple[str, str, str]] = []
     if re.search(r"(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+)?(ba|z)?sh\b", c):
-        found.append("pipes a download into a shell; download, verify a checksum, then run")
+        found.append(("sh-no-download-pipe", "pipes a download into a shell", "download, verify a checksum, then run"))
     if _unpinned_pip(shown, allow):
-        found.append("pip install without --require-hashes; install from a hash-locked file, or `# sh-allow: unpinned-install <reason>`")
+        found.append(("sh-install-hash-locked", "pip install without --require-hashes",
+                      "install from a hash-locked file, or `# sh-allow: unpinned-install <reason>`"))
     if "eval" not in allow and re.search(r"(^|[;&|(]\s*|\s)eval(\s|$)", c):
-        found.append("eval runs a string as code; avoid it, or `# sh-allow: eval <reason>`")
+        found.append(("sh-no-download-pipe", "eval runs a string as code", "avoid it, or `# sh-allow: eval <reason>`"))
     if "bash4" not in allow:
         for pattern, label in BASH4:
             if re.search(pattern, c):
-                found.append(f"bash 3.2: {label} needs bash 4+ (macOS /bin/bash is 3.2); "
-                             "use a while-read loop or a plain array, or `# sh-allow: bash4 <reason>`")
+                found.append(("sh-bash32-portable", f"bash 3.2: {label} needs bash 4+ (macOS /bin/bash is 3.2)",
+                              "use a while-read loop or a plain array, or `# sh-allow: bash4 <reason>`"))
     return found
 
 
 def _head_problems(rel: Path, lines: list[str], library: bool, allow: set[str]) -> list[str]:
     first = lines[0] if lines else ""
     if not library and "posix" not in allow and first.strip() != "#!/usr/bin/env bash":
-        return [_msg(rel, 1, f"shebang is '{first.strip() or '(none)'}'; use #!/usr/bin/env bash (a sourced library: name it *.bash)")]
+        return [_msg(rel, 1, ("sh-shebang-env-bash", f"shebang is '{first.strip() or '(none)'}'",
+                              "use #!/usr/bin/env bash (a sourced library: name it *.bash)"))]
     return []
 
 
 def _script_problems(rel: Path, code: list[str], library: bool, allow: set[str]) -> list[str]:
     out: list[str] = []
     if not library and "nostrict" not in allow and not _strict_mode_ok(code):
-        out.append(_msg(rel, 0, "strict mode: set -euo pipefail near the top (or `# sh-allow: nostrict <reason>`)"))
+        out.append(_msg(rel, 0, ("sh-strict-mode", "no strict mode", "put set -euo pipefail near the top (or `# sh-allow: nostrict <reason>`)")))
     if re.search(r"\bmktemp\b", "\n".join(code)) and not re.search(r"(^|[;\s])trap\s", "\n".join(code)):
-        out.append(_msg(rel, 0, "mktemp without a trap cleanup (trap 'rm -rf \"$tmp\"' EXIT)"))
+        out.append(_msg(rel, 0, ("sh-trap-cleanup", "mktemp without a trap cleanup", "add trap 'rm -rf \"$tmp\"' EXIT right after mktemp")))
     return out
 
 

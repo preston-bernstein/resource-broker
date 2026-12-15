@@ -23,6 +23,20 @@ fail() {
   exit "${2:-1}"
 }
 need() { command -v "$1" >/dev/null 2>&1 || fail "missing tool: $1 (the gate never skips a step)" 127; }
+# A finding line for an agent: <rule-id> <path>[:line] <what>; fix: <hint>.
+finding() { printf '%s %s %s; fix: %s\n' "$1" "$2" "$3" "$4" >&2; }
+# step TIER RULE HINT CMD...: run CMD unless GATE_TIER (hook, ci or nightly; default ci) is below TIER. When CMD fails, add a
+# finding line after the tool's own output and keep its exit code.
+step() {
+  local tier="$1" rule="$2" hint="$3" code
+  shift 3
+  case "${GATE_TIER:-ci}:$tier" in hook:ci | hook:nightly | ci:nightly) return 0 ;; esac
+  "$@" || {
+    code=$?
+    finding "$rule" . "$1${2:+ $2} failed (its output is above)" "$hint"
+    exit "$code"
+  }
+}
 
 prune=(\( -name node_modules -o -name vendor -o -name '.?*' \) -prune -o)
 scripts=()
@@ -82,10 +96,15 @@ need shfmt
 [ -f "$HERE/shell-check.py" ] || fail "shell-check.py not found next to this script" 2
 
 for s in "${scripts[@]}"; do
-  "$SH_BASH" -n "$s" || fail "syntax error in $s"
+  "$SH_BASH" -n "$s" || {
+    finding sh-syntax-check "${s#./}" "syntax error (bash -n output is above)" "fix the syntax error"
+    exit 1
+  }
 done
 python3 "$HERE/shell-check.py" .
-shellcheck -x "${scripts[@]}"
-shfmt -d "${scripts[@]}"
-if [ "${#bats_files[@]}" -gt 0 ]; then bats "${bats_files[@]}"; fi
+step hook sh-shellcheck "fix each shellcheck finding above (the SC code names the rule); quote every expansion" shellcheck -x "${scripts[@]}"
+step hook sh-shfmt "run shfmt -w on the files in the diff above" shfmt -d "${scripts[@]}"
+if [ "${#bats_files[@]}" -gt 0 ]; then
+  step ci sh-bats-tests "make the failing bats test above pass" bats "${bats_files[@]}"
+fi
 echo "shell-validate: all checks passed"

@@ -19,6 +19,8 @@ fail() {
   echo "core-validate: $*" >&2
   exit "${2:-1}"
 }
+# A finding line for an agent: <rule-id> <path>[:line] <what>; fix: <hint>. Printed after the tool's own output.
+finding() { printf '%s %s %s; fix: %s\n' "$1" "$2" "$3" "$4" >&2; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "missing tool: $1 (the gate never skips a step)" 127; }
 
 need python3
@@ -81,7 +83,36 @@ if [ "${CORE_WRITE_BASELINE:-}" = "1" ]; then
   exit $?
 fi
 
-python3 "$HERE/core-check.py" . || fail "core-check failed"
+python3 "$HERE/core-check.py" . || fail "core-check found problems (listed above)"
+
+# One finding line per lizard limit that its warnings show was crossed. The -w line carries CCN, PARAM and length;
+# a warning that crosses none of those came from the cognitive or nesting limit.
+lizard_findings() { # LIZARD_OUTPUT
+  local rule where what hint
+  while IFS='|' read -r rule where what; do
+    case "$rule" in
+      core-cyclomatic-10) hint="split the function by decision, or use a lookup table" ;;
+      core-function-length-50) hint="extract the steps into smaller functions" ;;
+      core-params-4) hint="group the values that travel together into one type" ;;
+      *) hint="flatten nesting with guard clauses, then split the function" ;;
+    esac
+    finding "$rule" "$where" "$what" "$hint"
+  done < <(printf '%s\n' "$1" | awk -v ccn="$CCN" -v len="$LEN" -v par="$PARAMS" '
+    function num(line, name) { return match(line, "[0-9]+ " name) ? substr(line, RSTART, RLENGTH) + 0 : 0 }
+    function note(rule, where, n) { if (!(rule in first)) first[rule] = where; count[rule]++ }
+    /: warning: / {
+      where = $1; sub(/^\.\//, "", where); sub(/:$/, "", where)
+      hit = 0
+      if (num($0, "CCN") > ccn) { note("core-cyclomatic-10", where); hit = 1 }
+      if (num($0, "length") > len) { note("core-function-length-50", where); hit = 1 }
+      if (num($0, "PARAM") > par) { note("core-params-4", where); hit = 1 }
+      if (!hit) note("core-cognitive-15", where)
+    }
+    END {
+      for (rule in count) printf "%s|%s|lizard flagged %d function(s) over this limit\n", rule, first[rule], count[rule]
+      if (length(count) == 0) print "core-cyclomatic-10|.|lizard failed without a warning line"
+    }')
+}
 
 # -w prints only functions over a limit. Exit 1 when any warning fires.
 # A repo with a .core-baseline.json fails only on new or worse functions (core-lizard.py); write one with
@@ -91,11 +122,20 @@ if [ -f .core-baseline.json ]; then
     --cognitive "$COG" --nesting "$NEST" "${EXCLUDES[@]}" -- . \
     || fail "lizard: a function is new or worse than .core-baseline.json"
 else
-  lizard -C "$CCN" -L "$LEN" -a "$PARAMS" -Ecognitive -ENS \
-    -T "cognitive_complexity=$COG" -T "max_nested_structures=$NEST" -w "${EXCLUDES[@]}" . \
-    || fail "lizard: a function is too complex, long, nested or has too many parameters"
+  lizard_status=0
+  lizard_out="$(lizard -C "$CCN" -L "$LEN" -a "$PARAMS" -Ecognitive -ENS \
+    -T "cognitive_complexity=$COG" -T "max_nested_structures=$NEST" -w "${EXCLUDES[@]}" . 2>&1)" || lizard_status=$?
+  [ -z "$lizard_out" ] || printf '%s\n' "$lizard_out"
+  if [ "$lizard_status" -ne 0 ]; then
+    lizard_findings "$lizard_out"
+    fail "lizard: a function is too complex, long, nested or has too many parameters"
+  fi
 fi
 
-jscpd --min-tokens "$DUP_TOKENS" --min-lines "$DUP_LINES" --threshold "$DUP" --silent --format "$JSCPD_FORMATS" --ignore "$JSCPD_IGNORE" . \
-  || fail "jscpd: duplicated code is over ${DUP}%"
+jscpd_status=0
+jscpd --min-tokens "$DUP_TOKENS" --min-lines "$DUP_LINES" --threshold "$DUP" --silent --format "$JSCPD_FORMATS" --ignore "$JSCPD_IGNORE" . || jscpd_status=$?
+if [ "$jscpd_status" -ne 0 ]; then
+  finding core-duplication-3pct . "jscpd found duplicated code over ${DUP}%" "extract the shared part into one function"
+  fail "jscpd: duplicated code is over ${DUP}%"
+fi
 echo "core-validate: all checks passed"
