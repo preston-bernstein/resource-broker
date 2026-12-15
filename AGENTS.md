@@ -23,6 +23,7 @@ Install the gate tools with `bash ci/install-gate-tools.sh <dir>`, then put `<di
 ## Go rules
 
 - The Go gate is `bash scripts/go-validate.sh` (go mod verify, gofmt, go vet, golangci-lint, go test -race).
+- The dependency gate is `bash scripts/core-logic-validate.sh`. The contract is `.go-arch-lint.yml`: each package under `internal/` is one component, and a new import between components needs a line there. The core packages (`inference`, `schedule`) do no I/O; depguard in `.golangci.yml` enforces it.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`. Compare with `errors.Is` and `errors.As`.
 - `ctx context.Context` is the first parameter. Use `http.NewRequestWithContext`.
 - Every goroutine has a way to stop and something waits for it. No `init()` functions.

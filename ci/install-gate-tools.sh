@@ -11,6 +11,8 @@ ACTIONLINT_VERSION=1.7.12
 ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
 VALE_VERSION=3.27.0
 VALE_SHA256=c80d62f6bce87b81843ac5b512a26e63213927b957adba0a64fc594570da2000
+GO_ARCH_LINT_VERSION=1.19.3
+GO_ARCH_LINT_SHA256=fe51282173046a0f2d6f97a5d54505bef7e85fbb2090d411e74cbc8a31182db5
 SHFMT_VERSION=3.13.1
 SHFMT_SHA256=fb096c5d1ac6beabbdbaa2874d025badb03ee07929f0c9ff67563ce8c75398b1
 
@@ -59,6 +61,9 @@ main() {
   fetch_verified "https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64" \
     "$tools/bin/shfmt" "$SHFMT_SHA256"
   chmod 0755 "$tools/bin/shfmt"
+  fetch_verified "https://github.com/fe3dback/go-arch-lint/releases/download/v${GO_ARCH_LINT_VERSION}/go-arch-lint_${GO_ARCH_LINT_VERSION}_linux_amd64.tar.gz" \
+    "$scratch/go-arch-lint.tar.gz" "$GO_ARCH_LINT_SHA256"
+  tar -xzf "$scratch/go-arch-lint.tar.gz" -C "$tools/bin" go-arch-lint
   log "installed into $tools"
 }
 

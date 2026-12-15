@@ -1,0 +1,50 @@
+# Dependency contract (core-logic pack: cl-core-no-io, cl-deps-inward, cl-feature-independence).
+# Run it: `go-arch-lint check`. Stdlib I/O in the core is banned by depguard in .golangci.yml.
+# Import cycles are a compile error in Go, so cl-no-cycles needs no config here.
+#
+# Every package under internal/ is its own component, because go-arch-lint flags an import between two packages of one
+# component. Rings, inside out:
+#   core-*     pure types and time math: no vendor, no other component, no I/O
+#   adapters   one per outside system (Ollama, Plex, Tdarr, /proc, metrics, config): they never import each other
+#   app        the gate, the yield controller, the job service, the backends and the admin API
+version: 3
+workdir: internal
+excludeFiles:
+  - "^.*_test\\.go$" # tests may reach across rings to build fixtures
+allow:
+  depOnAnyVendor: false # a component may import only the vendors it lists under canUse
+  deepScan: true
+components:
+  core-inference: { in: inference }
+  core-schedule: { in: schedule }
+  httpx: { in: httpx }
+  proxy: { in: proxy }
+  ollama: { in: ollama }
+  plex: { in: plex }
+  tdarr: { in: tdarr }
+  detect: { in: detect }
+  metrics: { in: metrics }
+  config: { in: config }
+  testhttp: { in: testhttp }
+  queue: { in: queue }
+  yield: { in: yield }
+  openaicompat: { in: openaicompat }
+  backend: { in: backend }
+  job: { in: job }
+  admin: { in: admin }
+vendors:
+  uuid: { in: github.com/google/uuid }
+  sqlite: { in: modernc.org/sqlite }
+commonComponents: [] # each component names what it uses under deps
+deps: # a component with no entry may import no other component and no vendor
+  queue:
+    mayDependOn: [httpx]
+  openaicompat:
+    mayDependOn: [httpx, proxy]
+  backend:
+    mayDependOn: [config, httpx, core-inference, ollama, openaicompat, proxy, yield]
+  job:
+    mayDependOn: [httpx, core-inference, queue]
+    canUse: [uuid, sqlite]
+  admin:
+    mayDependOn: [httpx, queue, core-schedule, yield]

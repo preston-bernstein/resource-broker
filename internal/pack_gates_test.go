@@ -14,6 +14,7 @@ import (
 // git-workflow is not wired yet: its check does not run on push events until agent-config ships the fix after 1.2.2.
 var packScripts = map[string]string{
 	"core":            "core-validate.sh",
+	"core-logic":      "core-logic-validate.sh",
 	"layout":          "layout-validate.sh",
 	"repo-governance": "repo-governance-validate.sh",
 	"supply-chain":    "supply-chain-validate.sh",
@@ -26,7 +27,6 @@ var packScripts = map[string]string{
 
 var notWiredPacks = map[string]bool{
 	"git-workflow":    true,
-	"core-logic":      true,
 	"javascript-node": true,
 }
 
