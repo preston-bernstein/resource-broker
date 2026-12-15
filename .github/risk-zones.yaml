@@ -1,0 +1,13 @@
+# Paths where a mistake costs the most. A change that touches `high` needs a human review.
+# Format and rules: git-workflow pack, git-workflow-detail.md. Every glob must match a tracked file.
+high:
+  - "internal/admin/**"          # the control plane and its token check (ADR-0005)
+  - "deploy/broker.service"      # the systemd unit: listeners, hardening and limits
+  - ".github/workflows/**"       # CI that gates every merge
+  - ".githooks/**"
+  - "docs/threat-model.md"
+medium:
+  - "internal/**"
+  - "cmd/**"
+  - "scripts/**"
+  - ".ci/**"

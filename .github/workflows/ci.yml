@@ -30,9 +30,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }} # the PR commits, not the merge commit: git-workflow lints them
           persist-credentials: false
           # The writing gate diffs against main, so it needs full history.
           fetch-depth: 0
+
+      - name: Name the branch
+        # git-workflow reads the branch name and ignores origin/<this branch> when it looks for a stacked PR.
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: git switch -c "$HEAD_REF"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -63,6 +71,12 @@ jobs:
 
       - name: Core gate
         run: bash scripts/core-validate.sh
+
+      - name: Git workflow gate
+        env:
+          GITWF_PR_TITLE: ${{ github.event.pull_request.title }}
+          GITWF_PR_BASE: ${{ github.base_ref }}
+        run: bash scripts/git-workflow-validate.sh
 
       - name: GitHub Actions gate
         run: bash scripts/gha-validate.sh

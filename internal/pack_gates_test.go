@@ -11,9 +11,9 @@ import (
 )
 
 // packScripts maps each stack pack this repo uses to the script its gate step runs. preflight.py lists the packs.
-// git-workflow is not wired yet: its check does not run on push events until agent-config ships the fix after 1.2.2.
 var packScripts = map[string]string{
 	"core":            "core-validate.sh",
+	"git-workflow":    "git-workflow-validate.sh",
 	"core-logic":      "core-logic-validate.sh",
 	"layout":          "layout-validate.sh",
 	"repo-governance": "repo-governance-validate.sh",
@@ -23,10 +23,6 @@ var packScripts = map[string]string{
 	"go":              "go-validate.sh",
 	"logging":         "logging-validate.sh",
 	"shell":           "shell-validate.sh",
-}
-
-var notWiredPacks = map[string]bool{
-	"git-workflow": true,
 }
 
 func readFromRoot(t *testing.T, rel string) string {
@@ -79,7 +75,7 @@ func TestEveryPackPreflightListsIsCovered(t *testing.T) {
 			continue
 		}
 		pack := filepath.Base(filepath.Dir(line))
-		if _, wired := packScripts[pack]; !wired && !notWiredPacks[pack] {
+		if _, wired := packScripts[pack]; !wired {
 			t.Errorf("pack %s is in use but has no entry in packScripts", pack)
 		}
 	}
