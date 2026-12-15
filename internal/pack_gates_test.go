@@ -16,6 +16,7 @@ var packScripts = map[string]string{
 	"core":            "core-validate.sh",
 	"layout":          "layout-validate.sh",
 	"repo-governance": "repo-governance-validate.sh",
+	"supply-chain":    "supply-chain-validate.sh",
 	"writing":         "writing-validate.sh",
 	"github-actions":  "gha-validate.sh",
 	"go":              "go-validate.sh",
@@ -25,7 +26,6 @@ var packScripts = map[string]string{
 
 var notWiredPacks = map[string]bool{
 	"git-workflow":    true,
-	"supply-chain":    true,
 	"core-logic":      true,
 	"javascript-node": true,
 }
