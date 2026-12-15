@@ -11,4 +11,5 @@ bash scripts/shell-validate.sh
 bash scripts/go-validate.sh
 bash scripts/writing-validate.sh
 bash scripts/layout-validate.sh
+bash scripts/repo-governance-validate.sh
 python3 scripts/logging-check.py .

@@ -79,5 +79,8 @@ jobs:
       - name: Layout gate
         run: bash scripts/layout-validate.sh
 
+      - name: Repo governance gate
+        run: bash scripts/repo-governance-validate.sh
+
       - name: Logging gate
         run: python3 scripts/logging-check.py .
