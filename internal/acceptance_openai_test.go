@@ -166,7 +166,7 @@ func authCapturingUpstream(t *testing.T, gotAuth *atomic.Value) string {
 // pinned by internal/config's TestLoadUpstreamAPIKeyControlCharRejected and
 // not duplicated here.
 func TestAcceptance_AC17_APIKeyHeaderAndLogSafetyEndToEnd(t *testing.T) {
-	const canaryKey = "sk-acceptance-9f3c7b2a-secret"
+	const canaryKey = "canary-header-and-log-test-value"
 
 	t.Run("non-empty key sent as Authorization header and never logged", func(t *testing.T) {
 		var gotAuth atomic.Value

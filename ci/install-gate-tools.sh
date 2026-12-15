@@ -11,6 +11,10 @@ ACTIONLINT_VERSION=1.7.12
 ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
 VALE_VERSION=3.30.0
 VALE_SHA256=7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819
+GITLEAKS_VERSION=8.30.1
+GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+TRIVY_VERSION=0.77.0
+TRIVY_SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 SHFMT_VERSION=3.15.0
 SHFMT_SHA256=f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
 
@@ -59,6 +63,13 @@ main() {
   fetch_verified "https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64" \
     "$tools/bin/shfmt" "$SHFMT_SHA256"
   chmod 0755 "$tools/bin/shfmt"
+  fetch_verified "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+    "$scratch/gitleaks.tar.gz" "$GITLEAKS_SHA256"
+  tar -xzf "$scratch/gitleaks.tar.gz" -C "$tools/bin" gitleaks
+
+  fetch_verified "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+    "$scratch/trivy.tar.gz" "$TRIVY_SHA256"
+  tar -xzf "$scratch/trivy.tar.gz" -C "$tools/bin" trivy
   log "installed into $tools"
 }
 

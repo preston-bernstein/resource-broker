@@ -82,5 +82,17 @@ jobs:
       - name: Repo governance gate
         run: bash scripts/repo-governance-validate.sh
 
+      - name: Fetch the trivy vulnerability database
+        env:
+          SC_TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache
+          TOOL_DIR: ${{ runner.temp }}/gate-tools
+        run: |
+          "$TOOL_DIR/bin/trivy" image --cache-dir "$SC_TRIVY_CACHE_DIR" --download-db-only --quiet
+
+      - name: Supply-chain gate
+        env:
+          SC_TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache
+        run: bash scripts/supply-chain-validate.sh
+
       - name: Logging gate
         run: python3 scripts/logging-check.py .
