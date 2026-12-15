@@ -82,5 +82,8 @@ jobs:
       - name: Repo governance gate
         run: bash scripts/repo-governance-validate.sh
 
+      - name: Supply-chain gate
+        run: bash scripts/supply-chain-validate.sh
+
       - name: Logging gate
         run: python3 scripts/logging-check.py .
