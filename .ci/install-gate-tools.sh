@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs the tools the gates in scripts/ need, at pinned versions, into a tool directory.
 # Python tools install from a hash lock. Node tools install from package-lock.json. Binaries are
-# checked against a SHA-256 before they are unpacked. Usage: ci/install-gate-tools.sh <tool-dir>
-# Then add <tool-dir>/bin, <tool-dir>/venv/bin and ci/node_modules/.bin to PATH.
+# checked against a SHA-256 before they are unpacked. Usage: .ci/install-gate-tools.sh <tool-dir>
+# Then add <tool-dir>/bin, <tool-dir>/venv/bin and .ci/node_modules/.bin to PATH.
 set -euo pipefail
 
 GOLANGCI_LINT_VERSION=2.12.2
@@ -42,8 +42,8 @@ main() {
   tools="$(cd "$tools" && pwd)"
 
   python3 -m venv "$tools/venv"
-  "$tools/venv/bin/python" -m pip install --quiet --require-hashes -r "$root/ci/gate-tools.lock"
-  npm ci --prefix "$root/ci" --ignore-scripts --no-audit --no-fund --silent
+  "$tools/venv/bin/python" -m pip install --quiet --require-hashes -r "$root/.ci/gate-tools.lock"
+  npm ci --prefix "$root/.ci" --ignore-scripts --no-audit --no-fund --silent
 
   fetch_verified "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz" \
     "$scratch/golangci-lint.tar.gz" "$GOLANGCI_LINT_SHA256"

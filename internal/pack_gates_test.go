@@ -26,8 +26,7 @@ var packScripts = map[string]string{
 }
 
 var notWiredPacks = map[string]bool{
-	"git-workflow":    true,
-	"javascript-node": true,
+	"git-workflow": true,
 }
 
 func readFromRoot(t *testing.T, rel string) string {
