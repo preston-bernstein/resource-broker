@@ -73,6 +73,9 @@ jobs:
       - name: Go gate
         run: bash scripts/go-validate.sh
 
+      - name: Core-logic gate
+        run: bash scripts/core-logic-validate.sh
+
       - name: Writing gate
         run: bash scripts/writing-validate.sh
 

@@ -26,7 +26,25 @@ linters:
     - sloglint
     - forbidigo
     - nilerr
+    - depguard
   settings:
+    depguard:
+      rules:
+        core-no-io: # core-logic pack, cl-core-no-io: the core does no network, file or database I/O
+          list-mode: lax # allow everything except the deny list below
+          files:
+            - "**/internal/inference/**"
+            - "**/internal/schedule/**"
+            - "!$test"
+          deny:
+            - pkg: net
+              desc: cl-core-no-io, the core does no network I/O
+            - pkg: net/http
+              desc: cl-core-no-io, the core does no network I/O
+            - pkg: os
+              desc: cl-core-no-io, the core does no file or process I/O
+            - pkg: database/sql
+              desc: cl-core-no-io, the core does no database I/O
     revive:
       rules:
         - name: context-as-argument

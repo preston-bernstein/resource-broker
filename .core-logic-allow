@@ -1,0 +1,1 @@
+ci # ci/package.json only pins the jscpd gate tool; the folder holds no JavaScript source, so there is nothing to contract

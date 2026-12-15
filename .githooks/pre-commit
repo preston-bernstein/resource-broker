@@ -9,6 +9,7 @@ bash scripts/core-validate.sh
 bash scripts/gha-validate.sh
 bash scripts/shell-validate.sh
 bash scripts/go-validate.sh
+bash scripts/core-logic-validate.sh
 bash scripts/writing-validate.sh
 bash scripts/layout-validate.sh
 bash scripts/repo-governance-validate.sh
