@@ -14,7 +14,7 @@ import (
 )
 
 // newRequestID mints an 8-byte hex correlation id for one Synchronous
-// request (see CONTEXT.md's Synchronous request entry) end to end through
+// request (see docs/context.md's Synchronous request entry) end to end through
 // admission, the access log, and the response — the same role a Job's id
 // already plays on the durable path (internal/job/worker.go), which had one
 // and the synchronous path did not (2026-08-01 audit, "correlation"

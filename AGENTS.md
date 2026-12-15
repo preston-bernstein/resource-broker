@@ -1,5 +1,7 @@
 # Agent rules for resource-broker
 
+last-reviewed: 2026-12-15
+
 Run the gates before you say a task is done. CI and `.githooks/pre-commit` run the same commands.
 Enable the hook once per clone: `git config core.hooksPath .githooks`. Never commit with `--no-verify`.
 Install the gate tools with `bash ci/install-gate-tools.sh <dir>`, then put `<dir>/bin`, `<dir>/venv/bin` and `ci/node_modules/.bin` on PATH.
@@ -15,7 +17,7 @@ Install the gate tools with `bash ci/install-gate-tools.sh <dir>`, then put `<di
 - Fail loudly. Comments say why, not what. Delete dead code.
 - A behavior change ships with a test that fails without it.
 - Never edit a limit or a config to make a run pass. Fix the code. A waiver goes in `.core-allow` with a reason.
-- There is no `.core-baseline.json`. Do not add one. `.core-allow` is for generated or vendored files only.
+- There is no core baseline or waiver file. Do not add one.
 - `scripts/` holds files copied unchanged from the stack packs. Do not edit them. Update them by copying the new pack version.
 
 ## Go rules

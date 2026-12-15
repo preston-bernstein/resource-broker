@@ -500,7 +500,7 @@ No new HTTP endpoints. Wire-visible changes only:
 11. **`deploy/broker.service`** — three new `Environment=` lines with a rationale comment block (`ad07905`-style), explicitly naming `BROKER_PARK_MAX_QUEUE=0` as the first-line rollback.
 12. **`.claude/skills/broker-config-and-flags/SKILL.md`** — new rows in the env var table, new entries in the "how to add a config axis" precedent list if it references specific vars.
 13. **`.claude/skills/broker-architecture-contract/SKILL.md`** — new invariant row (parking never lets a Batch request hold a slot while parked; parked requests are always released before the 10s shutdown window closes; `RunParkDrain` is the one `Scheduler` method that takes a plain closure instead of respecting the package's "no HTTP or yield logic" boundary via `Admission`, and that's intentional — see Core redesign). Recommended, not blocking.
-14. **`CONTEXT.md`** — new **Park** / **Parked request** and **Drain burst** glossary entries (C-5), each with an *Avoid* list, distinct from **Queue**.
+14. **`docs/context.md`** — new **Park** / **Parked request** and **Drain burst** glossary entries (C-5), each with an *Avoid* list, distinct from **Queue**.
 15. **`docs/adr/0009-embed-lane-parking.md`** (new) and **`docs/adr/0002-stateless-http-bounded-wait.md`** (status line amended in place) — see ADR-0009 outline below.
 16. **`docs/runbooks/embed-parking-soak.md`** (new, or extension to an existing skill) — chaos/soak validation procedure (AC-14): force yield via the existing control endpoint, not a fake gaming process — see ADR outline point 4 / Test plan.
 
@@ -539,7 +539,7 @@ Structure (house style: one page, decision + rationale + rejected alternatives, 
 `docs/adr/0002-stateless-http-bounded-wait.md` status-line amendment (C-4, in place, not deleted):
 > **Status: still in force for Synchronous requests (interactive + short batch, and the non-yield wait-budget path for batch); superseded for long batch by ADR-0006/0007; superseded for the "arrives during yield" behavior of Batch-class Synchronous requests specifically by ADR-0009 (parking).**
 
-## CONTEXT.md additions (C-5)
+## docs/context.md additions (C-5)
 
 Two new entries, same format as existing (bold term, definition, `_Avoid_` list), inserted after **Queue** so the distinction reads adjacently:
 
@@ -573,4 +573,4 @@ New tests, `internal/queue` unless noted:
 
 ## Acceptance-criteria cross-check
 
-Every AC in `requirements.md` maps onto a named piece of this plan: AC-1/AC-2/AC-3/AC-6/AC-7 → the `parkFor`/`Gate` loop, its five-way switch, and the Test plan's named tests above; AC-4 → `TestGateRefusesWhenYielding`, re-pointed as the never-configured fail-closed pin (see Test plan); AC-5 → `drainOneBurst` + `TestGateParkDrainBurst`/`TestRunParkDrainPacing`; AC-8/AC-9 → `Stats.Parked` + `RecordPark`/new `broker_requests_total` outcomes + their metrics tests; AC-10 → Prerequisite verification (`git ls-files internal/queue | wc -l` ≥ 9) makes C-6's diff-the-failure-set meaningful; AC-11 → Config surface section + Integration points #7/#10/#11/#12; AC-12/AC-13 → ADR-0009 outline + CONTEXT.md additions; AC-14 → the soak runbook (Integration point #16): force yield via `POST /control {"mode":"yield"}` then `{"mode":"auto"}` (ADR-0005's existing control endpoint) mid-embed-burst, confirm zero LightRAG ingest failures across the window, then flip back — **no fake gaming process needed**, the existing manual-override mechanism already does exactly this; AC-15 → ADR-0009 outline point 5.
+Every AC in `requirements.md` maps onto a named piece of this plan: AC-1/AC-2/AC-3/AC-6/AC-7 → the `parkFor`/`Gate` loop, its five-way switch, and the Test plan's named tests above; AC-4 → `TestGateRefusesWhenYielding`, re-pointed as the never-configured fail-closed pin (see Test plan); AC-5 → `drainOneBurst` + `TestGateParkDrainBurst`/`TestRunParkDrainPacing`; AC-8/AC-9 → `Stats.Parked` + `RecordPark`/new `broker_requests_total` outcomes + their metrics tests; AC-10 → Prerequisite verification (`git ls-files internal/queue | wc -l` ≥ 9) makes C-6's diff-the-failure-set meaningful; AC-11 → Config surface section + Integration points #7/#10/#11/#12; AC-12/AC-13 → ADR-0009 outline + docs/context.md additions; AC-14 → the soak runbook (Integration point #16): force yield via `POST /control {"mode":"yield"}` then `{"mode":"auto"}` (ADR-0005's existing control endpoint) mid-embed-burst, confirm zero LightRAG ingest failures across the window, then flip back — **no fake gaming process needed**, the existing manual-override mechanism already does exactly this; AC-15 → ADR-0009 outline point 5.
