@@ -13,18 +13,18 @@ import (
 // packScripts maps each stack pack this repo uses to the script its gate step runs. preflight.py lists the packs.
 // git-workflow is not wired yet: its check does not run on push events until agent-config ships the fix after 1.2.2.
 var packScripts = map[string]string{
-	"core":           "core-validate.sh",
-	"layout":         "layout-validate.sh",
-	"writing":        "writing-validate.sh",
-	"github-actions": "gha-validate.sh",
-	"go":             "go-validate.sh",
-	"logging":        "logging-check.py",
-	"shell":          "shell-validate.sh",
+	"core":            "core-validate.sh",
+	"layout":          "layout-validate.sh",
+	"repo-governance": "repo-governance-validate.sh",
+	"writing":         "writing-validate.sh",
+	"github-actions":  "gha-validate.sh",
+	"go":              "go-validate.sh",
+	"logging":         "logging-check.py",
+	"shell":           "shell-validate.sh",
 }
 
 var notWiredPacks = map[string]bool{
 	"git-workflow":    true,
-	"repo-governance": true,
 	"supply-chain":    true,
 	"core-logic":      true,
 	"javascript-node": true,
