@@ -70,7 +70,9 @@ while IFS= read -r f; do
   printf '%s' "$f" | grep -Eq "$SKIP" && continue
   skip=0
   # shellcheck disable=SC2254  # .writing-allow entries are globs on purpose
-  for pat in "${allow[@]+"${allow[@]}"}"; do case "$f" in $pat) skip=1 ;; esac; done
+  for pat in "${allow[@]+"${allow[@]}"}"; do
+    case "$f" in $pat) skip=1 ;; esac
+  done
   [ "$skip" = 1 ] || files+=("$f")
 done <<<"$source_list"
 

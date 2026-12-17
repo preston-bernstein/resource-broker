@@ -71,7 +71,13 @@ ROOT_ALLOWED = (
     # the root, Flux reads a kustomization.yaml where a Kustomization has `path: ./`, helm reads a root Chart.yaml.
     ".hadolint.y*ml", ".trivyignore*", "kustomization.y*ml", "Kustomization", "Chart.yaml", ".sqlfluff", ".squawk.toml",
     # Read at a repo root by fleet tooling (config-drift and bump-deployer), so no single repo can place them elsewhere.
-    "drift-manifest.json", "deploy-components.json",
+    "drift-manifest.json", "deploy-components.json", "catalog-overrides.yaml",
+    # Each of these tools looks for its file in the repo root (or the working directory) and nowhere else by default.
+    # `.env.example` sits beside the `.env` that dotenv loads, and READMEs say `cp .env.example .env`.
+    ".env.example", "trivy.yaml", ".prettierignore", ".copier-answers.yml", "copier.yml", "lefthook.yml",
+    "release-please-config.json", ".release-please-manifest.json", "vercel.json", "netlify.toml", "hugo.toml",
+    "backstage.json", ".nxignore", "migrations.json", "requirements*.lock", ".markdownlint*", ".lychee.toml",
+    ".jscpd.json", "CODE_OF_CONDUCT*",
 )
 # Folders a pack vendors into the repo (pack.yaml `vendored_paths`). Their files are the pack's, not the repo's layout, so
 # no rule counts them. Keep in step with the packs: test_layout_pack.py fails when a declared path is missing here.
