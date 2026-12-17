@@ -44,6 +44,6 @@ consumer → Broker listener (interactive :PORT_I | batch :PORT_B)
 
 - **Hybrid graded yield** — let inference run alongside light games (for example RimWorld) while still fully yielding for heavy games (for example Cyberpunk). Needs hysteresis (a delay before switching states, to avoid flapping back and forth) and a way to read GPU utilization percentage without the circularity that broke the V1/V2 attempts.
 - **Presence detection** — use Home Assistant to detect whether anyone is home, as a Yield signal.
-- **A durable queue for CLI jobs** — a fire-and-forget command-line job path would need to share the Broker's Yield state. Not built. The Bash V3 code in `legacy/` is kept for reference only and must never run alongside the Broker — running both would mean two GPU arbiters fighting each other.
+- **A durable queue for CLI jobs** — a fire-and-forget command-line job path would need to share the Broker's Yield state. Not built. The old Bash V3 code was removed from the tree (it stays in git history) and must never run alongside the Broker — running both would mean two GPU arbiters fighting each other.
 - **Web UI** — a dashboard is deferred; Grafana covers this need for now.
 - **Numeric per-request priority** — only worth building if two priority classes prove too coarse.

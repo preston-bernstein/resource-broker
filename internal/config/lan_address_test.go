@@ -81,13 +81,12 @@ func TestNoRFC1918AddressInModuleSource(t *testing.T) {
 }
 
 // skipNonSourceDir returns filepath.SkipDir for directories that are not this
-// module's source. .git: not source. legacy/: pre-scrubbed historical Bash-era
-// docs, already audited clean, and contains no .go files. .claude/worktrees: a
+// module's source. .git: not source. .claude/worktrees: a
 // *separate* git worktree checkout (its own branch, its own history) living
 // under this repo's working directory.
 func skipNonSourceDir(path, name string) error {
 	switch name {
-	case ".git", "legacy", "vendor":
+	case ".git", "vendor":
 		return filepath.SkipDir
 	}
 	if strings.HasSuffix(path, filepath.Join(".claude", "worktrees")) {
