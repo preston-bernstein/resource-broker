@@ -51,7 +51,7 @@ A Job's place in line among the batch Jobs that will run before it, counted from
 _Avoid_: Rank, Slot, Place
 
 **Fronting Proxy**:
-The Broker's entry point for live (Synchronous) requests. It speaks Ollama's own HTTP API, applies Yield and priority rules, then forwards the request to the real Ollama and streams the response back live. It serves every interactive request plus short, cheap batch calls such as embeddings — a Consumer needs no code change beyond pointing at the Broker instead of Ollama. Long-running batch work uses the Job path instead. The Bash command-line tool this replaced lives in `legacy/` for reference only; it shares no state with the Broker and must never run alongside it.
+The Broker's entry point for live (Synchronous) requests. It speaks Ollama's own HTTP API, applies Yield and priority rules, then forwards the request to the real Ollama and streams the response back live. It serves every interactive request plus short, cheap batch calls such as embeddings — a Consumer needs no code change beyond pointing at the Broker instead of Ollama. Long-running batch work uses the Job path instead. The Bash command-line tool this replaced was removed from the tree (it stays in git history); it shared no state with the Broker and must never run alongside it.
 _Avoid_: Gateway, Reverse Proxy (generic), Shim
 
 **Synchronous request**:
