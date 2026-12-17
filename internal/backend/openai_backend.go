@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os/exec"
+	"regexp"
 	"sync"
 
 	"github.com/preston-bernstein/resource-broker/internal/config"
@@ -140,9 +141,42 @@ func newSystemdUnitController(unit string) *systemdUnitController {
 	return &systemdUnitController{
 		unit: unit,
 		run: func(ctx context.Context, verb string) error {
-			return exec.CommandContext(ctx, "systemctl", verb, unit).Run() //nolint:gosec // verb is stop or start, unit is operator config validated at load; systemctl has no non-exec API here
+			return runSystemctl(ctx, verb, unit)
 		},
 	}
+}
+
+// systemctlUnitName is the shape of a systemd unit name: no leading dash, no
+// spaces or shell characters.
+var systemctlUnitName = regexp.MustCompile(`^[A-Za-z0-9@:_.][A-Za-z0-9@:_.\-]*$`)
+
+// systemctlCmd builds `systemctl <verb> <unit>` from a fixed argv. Only the
+// stop and start verbs and a well-formed unit name pass; anything else is an
+// error, so no caller can turn this into a generic command runner.
+func systemctlCmd(ctx context.Context, verb, unit string) (*exec.Cmd, error) {
+	if verb != "stop" && verb != "start" {
+		return nil, fmt.Errorf("systemctl verb %q is not stop or start", verb)
+	}
+	if !systemctlUnitName.MatchString(unit) {
+		return nil, fmt.Errorf("systemctl unit name %q is not a valid unit name", unit)
+	}
+	// The command name is constant; the checked verb and unit are appended
+	// after, so the argv never holds an unchecked value.
+	cmd := exec.CommandContext(ctx, "systemctl")
+	cmd.Args = append(cmd.Args, verb, unit)
+	return cmd, nil
+}
+
+// runSystemctl runs `systemctl <verb> <unit>` and returns its error.
+func runSystemctl(ctx context.Context, verb, unit string) error {
+	cmd, err := systemctlCmd(ctx, verb, unit)
+	if err != nil {
+		return err
+	}
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("systemctl %s %s: %w", verb, unit, err)
+	}
+	return nil
 }
 
 // NewUnitUnloader returns a yield.Unloader for a systemd unit that is not a

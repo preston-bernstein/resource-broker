@@ -1,1 +1,0 @@
-batch:chore/drop-legacy-bash # only deletes the unused legacy/ Bash scripts; approved by the owner 2026-12-16
