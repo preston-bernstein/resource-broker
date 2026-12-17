@@ -69,35 +69,9 @@ jobs:
             echo "$WORKSPACE/.ci/node_modules/.bin"
           } >> "$GITHUB_PATH"
 
-      - name: Core gate
-        run: bash scripts/core-validate.sh
-
-      - name: Git workflow gate
-        env:
-          GITWF_PR_TITLE: ${{ github.event.pull_request.title }}
-          GITWF_PR_BASE: ${{ github.base_ref }}
-        run: bash scripts/git-workflow-validate.sh
-
-      - name: GitHub Actions gate
-        run: bash scripts/gha-validate.sh
-
-      - name: Shell gate
-        run: bash scripts/shell-validate.sh
-
-      - name: Go gate
-        run: bash scripts/go-validate.sh
-
-      - name: Core-logic gate
-        run: bash scripts/core-logic-validate.sh
-
-      - name: Writing gate
-        run: bash scripts/writing-validate.sh
-
-      - name: Layout gate
-        run: bash scripts/layout-validate.sh
-
-      - name: Repo governance gate
-        run: bash scripts/repo-governance-validate.sh
+      - name: Install the bundle gate tools
+        # The bundle pinned in .gates-pin puts its own tools first on PATH when the gates run.
+        run: bash scripts/gates.sh install core shell gha writing go logging
 
       - name: Fetch the trivy vulnerability database
         env:
@@ -105,11 +79,18 @@ jobs:
           TOOL_DIR: ${{ runner.temp }}/gate-tools
         run: |
           "$TOOL_DIR/bin/trivy" image --cache-dir "$SC_TRIVY_CACHE_DIR" --download-db-only --quiet
+          echo "SC_TRIVY_CACHE_DIR=$SC_TRIVY_CACHE_DIR" >> "$GITHUB_ENV"
 
-      - name: Supply-chain gate
+      - name: Run the pinned gates
+        run: bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging
+
+      - name: Git workflow gate
+        if: ${{ !cancelled() }}
         env:
-          SC_TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache
-        run: bash scripts/supply-chain-validate.sh
+          GITWF_PR_TITLE: ${{ github.event.pull_request.title }}
+          GITWF_PR_BASE: ${{ github.base_ref }}
+        run: bash scripts/git-workflow-validate.sh
 
-      - name: Logging gate
-        run: bash scripts/logging-validate.sh
+      - name: Core-logic gate
+        if: ${{ !cancelled() }}
+        run: bash scripts/core-logic-validate.sh

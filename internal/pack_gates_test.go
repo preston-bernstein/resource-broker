@@ -6,23 +6,39 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
 
-// packScripts maps each stack pack this repo uses to the script its gate step runs. preflight.py lists the packs.
-var packScripts = map[string]string{
-	"core":            "core-validate.sh",
-	"git-workflow":    "git-workflow-validate.sh",
-	"core-logic":      "core-logic-validate.sh",
-	"layout":          "layout-validate.sh",
-	"repo-governance": "repo-governance-validate.sh",
-	"supply-chain":    "supply-chain-validate.sh",
-	"writing":         "writing-validate.sh",
-	"github-actions":  "gha-validate.sh",
-	"go":              "go-validate.sh",
-	"logging":         "logging-validate.sh",
-	"shell":           "shell-validate.sh",
+// fetchedGates maps each stack pack the pinned gate bundle runs to its `scripts/gates.sh run` gate name.
+var fetchedGates = map[string]string{
+	"core":            "core",
+	"layout":          "layout",
+	"repo-governance": "repo-governance",
+	"supply-chain":    "supply-chain",
+	"writing":         "writing",
+	"github-actions":  "gha",
+	"go":              "go",
+	"logging":         "logging",
+	"shell":           "shell",
+}
+
+// localScripts maps each pack the bundle does not ship to the script that stays in this repo.
+var localScripts = map[string]string{
+	"git-workflow": "git-workflow-validate.sh",
+	"core-logic":   "core-logic-validate.sh",
+}
+
+// gatesRunBy lists the gates named on `scripts/gates.sh run` lines of a file.
+func gatesRunBy(text string) map[string]bool {
+	found := map[string]bool{}
+	for _, m := range regexp.MustCompile(`scripts/gates\.sh"? run ([a-z -]+)`).FindAllStringSubmatch(text, -1) {
+		for _, gate := range strings.Fields(m[1]) {
+			found[gate] = true
+		}
+	}
+	return found
 }
 
 func readFromRoot(t *testing.T, rel string) string {
@@ -34,12 +50,38 @@ func readFromRoot(t *testing.T, rel string) string {
 	return string(b)
 }
 
-func TestEveryWiredPackHasAStepInHookAndCI(t *testing.T) {
+func TestThePinIsAFullCommitSHA(t *testing.T) {
+	if !regexp.MustCompile(`(?m)^GATES_SHA=[0-9a-f]{40}$`).MatchString(readFromRoot(t, ".gates-pin")) {
+		t.Error(".gates-pin needs GATES_SHA=<40-character commit SHA>")
+	}
+	if _, err := os.Stat(filepath.Join("..", "scripts", "gates.sh")); err != nil {
+		t.Error("scripts/gates.sh is missing")
+	}
+}
+
+func TestEveryFetchedPackRunsInHookAndCI(t *testing.T) {
 	gates := map[string]string{
 		"pre-commit hook": readFromRoot(t, ".githooks/pre-commit"),
 		"ci workflow":     readFromRoot(t, ".github/workflows/ci.yml"),
 	}
-	for pack, script := range packScripts {
+	for pack, gate := range fetchedGates {
+		if _, err := os.Stat(filepath.Join("..", "scripts", gate+"-validate.sh")); err == nil {
+			t.Errorf("%s pack: scripts/%s-validate.sh is a copy of a fetched gate: delete it", pack, gate)
+		}
+		for name, text := range gates {
+			if !gatesRunBy(text)[gate] {
+				t.Errorf("%s has no `scripts/gates.sh run %s` (%s pack)", name, gate, pack)
+			}
+		}
+	}
+}
+
+func TestEveryLocalPackHasAStepInHookAndCI(t *testing.T) {
+	gates := map[string]string{
+		"pre-commit hook": readFromRoot(t, ".githooks/pre-commit"),
+		"ci workflow":     readFromRoot(t, ".github/workflows/ci.yml"),
+	}
+	for pack, script := range localScripts {
 		if _, err := os.Stat(filepath.Join("..", "scripts", script)); err != nil {
 			t.Errorf("%s pack: scripts/%s is missing", pack, script)
 		}
@@ -75,8 +117,10 @@ func TestEveryPackPreflightListsIsCovered(t *testing.T) {
 			continue
 		}
 		pack := filepath.Base(filepath.Dir(line))
-		if _, wired := packScripts[pack]; !wired {
-			t.Errorf("pack %s is in use but has no entry in packScripts", pack)
+		_, fetched := fetchedGates[pack]
+		_, local := localScripts[pack]
+		if !fetched && !local {
+			t.Errorf("pack %s is in use but has no entry in fetchedGates or localScripts", pack)
 		}
 	}
 }
