@@ -39,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,6 +74,7 @@ ALERT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 METRIC_NAME = re.compile(r"^[a-zA-Z_:][a-zA-Z0-9_:]*$")
 LOKI_DIRS = {"loki"}
 PROMTOOL_TIMEOUT_S = 240
+PROMTOOL_JOBS = min(8, os.cpu_count() or 1)   # rule tests are separate processes; one at a time took 280 s on 18 files
 
 
 @dataclass
@@ -376,8 +378,10 @@ def check_rules(root: Path, rules: list[str], tests: list[str]) -> list[str]:
         if out:
             problems.append(finding("obs-rules-valid", rel, f"promtool check rules failed: {out}",
                                     "fix the rule file until `promtool check rules` passes"))
-    for rel in tests:
-        out = promtool(["test", "rules", Path(rel).name], root / Path(rel).parent)
+    with ThreadPoolExecutor(PROMTOOL_JOBS) as pool:
+        results = pool.map(lambda rel: promtool(["test", "rules", Path(rel).name], root / Path(rel).parent), tests)
+        outputs = list(zip(tests, results))
+    for rel, out in outputs:
         if out:
             problems.append(finding("obs-rules-valid", rel, f"promtool test rules failed: {out}",
                                     "fix the rule or the test until `promtool test rules` passes"))
