@@ -1,7 +1,0 @@
-extends: "substitution"
-message: "Say 'many'. Use '%s' instead of '%s'."
-level: "warning"
-nonword: true
-ignorecase: true
-swap:
-  "\\ba large number of\\b": "many"
