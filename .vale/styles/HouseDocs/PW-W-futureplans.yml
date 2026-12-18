@@ -1,7 +1,0 @@
-extends: "substitution"
-message: "Plans are already future. Use '%s' instead of '%s'."
-level: "warning"
-nonword: true
-ignorecase: true
-swap:
-  "\\bfuture plans\\b": "plans"

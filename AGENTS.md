@@ -8,7 +8,7 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 
 ## Core rules
 
-- The core gate is `bash scripts/core-validate.sh` (file size, names, complexity, function length, parameters, nesting, duplication).
+- The core gate is `bash scripts/gates.sh run core` (file size, names, complexity, function length, parameters, nesting, duplication).
 - Reuse before you write. Extend an existing function instead of adding a near copy.
 - Put variants in data and generic code. Extract on the second real occurrence. No boolean flag arguments.
 - Group code by the domain it serves. Dependencies point from the edge to the domain only.
@@ -18,11 +18,11 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 - A behavior change ships with a test that fails without it.
 - Never edit a limit or a config to make a run pass. Fix the code. A waiver goes in `.core-allow` with a reason.
 - There is no core baseline or waiver file. Do not add one.
-- `scripts/` holds files copied unchanged from the stack packs. Do not edit them. Update them by copying the new pack version.
+- The gate scripts are not in this repo. `scripts/gates.sh` fetches them at the commit in `.gates-pin` and checks every file against the bundle's SHA256SUMS. Change the pin with `bash scripts/gates.sh bump VERSION SHA`; never edit a gate. Only the git-workflow and core-logic scripts stay in `scripts/`, because the bundle does not ship them.
 
 ## Go rules
 
-- The Go gate is `bash scripts/go-validate.sh` (go mod verify, gofmt, go vet, golangci-lint, go test -race).
+- The Go gate is `bash scripts/gates.sh run go` (go mod verify, gofmt, go vet, golangci-lint, go test -race).
 - The dependency gate is `bash scripts/core-logic-validate.sh`. The contract is `.go-arch-lint.yml`: each package under `internal/` is one component, and a new import between components needs a line there. The core packages (`inference`, `schedule`) do no I/O; depguard in `.golangci.yml` enforces it.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`. Compare with `errors.Is` and `errors.As`.
 - `ctx context.Context` is the first parameter. Use `http.NewRequestWithContext`.
@@ -33,7 +33,7 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 
 ## GitHub Actions rules
 
-- The workflow gate is `bash scripts/gha-validate.sh` (workflow-check.py, actionlint, zizmor).
+- The workflow gate is `bash scripts/gates.sh run gha` (workflow-check.py, actionlint, zizmor).
 - Pin every `uses:` to a full 40-character SHA with the version in a trailing comment. Dependabot moves the pins.
 - Set `permissions: contents: read` at the top. Raise it per job only where needed.
 - Pass `${{ github.event... }}` and `${{ inputs.x }}` through `env:`, never inside `run:`.
@@ -42,7 +42,7 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 
 ## Shell rules
 
-- The shell gate is `bash scripts/shell-validate.sh` (bash -n, shell-check.py, shellcheck, shfmt, bats).
+- The shell gate is `bash scripts/gates.sh run shell` (bash -n, shell-check.py, shellcheck, shfmt, bats).
 - Start with `#!/usr/bin/env bash` and `set -euo pipefail`. Quote every expansion.
 - Errors go to stderr. Check tools with `command -v`. Pair every `mktemp` with a `trap` cleanup.
 - Never `curl | sh`. Pip installs use `--require-hashes -r <lockfile>`.
@@ -50,14 +50,14 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 
 ## Writing rules
 
-- The writing gate is `bash scripts/writing-validate.sh`. It lints the files that changed against main.
+- The writing gate is `bash scripts/gates.sh run writing`. It lints the files that changed against main.
 - Use short sentences, plain words and American spelling. Put the point first. No AI filler.
 - A code comment says why. Three sentences at most.
 - `.writing-allow` lists vendored paths with a reason.
 
 ## Logging rules
 
-- The logging gate is `bash scripts/logging-validate.sh` (log lines, Compose rotation, metrics and SLO checks).
+- The logging gate is `bash scripts/gates.sh run logging` (log lines, Compose rotation, metrics and SLO checks).
 - The JSON logger is `newLogger` in `cmd/broker/main.go`. It sets `schema_version`, `ts`, `level` and `service`.
 - Known gap: the `slog` call sites do not set `event` or `run_id` yet. Do not add log lines without them.
 - Never log tokens, passwords, request or response bodies, or email addresses.
