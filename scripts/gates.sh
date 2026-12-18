@@ -15,7 +15,8 @@
 # The bundle keeps each pack's files in a folder of their own (core/, logging/, writing/ and so on); gates.sh, MANIFEST.json,
 # SHA256SUMS, tiers.tsv and tools/ sit at the top. A bundle from before that layout is flat; both are found the same way.
 # GATE is one of: core gha go docker writing shell py layout repo-governance agent-safety supply-chain logging core-logic
-# performance git-workflow js k8s architecture. (js is the javascript-node pack, k8s the kubernetes-k3s pack.)
+# performance git-workflow js ts k8s architecture. (js is the javascript-node pack, ts the typescript pack, k8s the
+# kubernetes-k3s pack.)
 # The pin is .gates-pin at the repo root: a ci-workflows commit SHA, never a branch. The bundle is cached in
 # ${GATES_HOME:-~/.cache/gates}/<sha>, so a gate runs offline after the first fetch. Every file is checked against the
 # bundle's SHA256SUMS before the cache is used. GATES_SHA overrides the pin (for a local test of a new bundle).
@@ -95,8 +96,8 @@ bundle_file() { # DIR FILE
 
 gate_script() {
   case "$1" in
-    core | gha | go | docker | writing | shell | py | layout | repo-governance | agent-safety | supply-chain | logging | core-logic | performance | git-workflow | js | k8s | architecture) printf '%s-validate.sh' "$1" ;;
-    *) die "unknown gate: $1 (core gha go docker writing shell py layout repo-governance agent-safety supply-chain logging core-logic performance git-workflow js k8s architecture)" 2 ;;
+    core | gha | go | docker | writing | shell | py | layout | repo-governance | agent-safety | supply-chain | logging | core-logic | performance | git-workflow | js | ts | k8s | architecture) printf '%s-validate.sh' "$1" ;;
+    *) die "unknown gate: $1 (core gha go docker writing shell py layout repo-governance agent-safety supply-chain logging core-logic performance git-workflow js ts k8s architecture)" 2 ;;
   esac
 }
 
