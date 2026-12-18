@@ -22,12 +22,8 @@ var fetchedGates = map[string]string{
 	"go":              "go",
 	"logging":         "logging",
 	"shell":           "shell",
-}
-
-// localScripts maps each pack the bundle does not ship to the script that stays in this repo.
-var localScripts = map[string]string{
-	"git-workflow": "git-workflow-validate.sh",
-	"core-logic":   "core-logic-validate.sh",
+	"git-workflow":    "git-workflow",
+	"core-logic":      "core-logic",
 }
 
 // gatesRunBy lists the gates named on `scripts/gates.sh run` lines of a file.
@@ -76,23 +72,6 @@ func TestEveryFetchedPackRunsInHookAndCI(t *testing.T) {
 	}
 }
 
-func TestEveryLocalPackHasAStepInHookAndCI(t *testing.T) {
-	gates := map[string]string{
-		"pre-commit hook": readFromRoot(t, ".githooks/pre-commit"),
-		"ci workflow":     readFromRoot(t, ".github/workflows/ci.yml"),
-	}
-	for pack, script := range localScripts {
-		if _, err := os.Stat(filepath.Join("..", "scripts", script)); err != nil {
-			t.Errorf("%s pack: scripts/%s is missing", pack, script)
-		}
-		for name, text := range gates {
-			if !strings.Contains(text, "scripts/"+script) {
-				t.Errorf("%s has no step for the %s pack (scripts/%s)", name, pack, script)
-			}
-		}
-	}
-}
-
 // The preflight check needs the agent-config checkout, so it runs on the dev machine and not on the CI runner.
 func TestEveryPackPreflightListsIsCovered(t *testing.T) {
 	home, err := os.UserHomeDir()
@@ -117,10 +96,8 @@ func TestEveryPackPreflightListsIsCovered(t *testing.T) {
 			continue
 		}
 		pack := filepath.Base(filepath.Dir(line))
-		_, fetched := fetchedGates[pack]
-		_, local := localScripts[pack]
-		if !fetched && !local {
-			t.Errorf("pack %s is in use but has no entry in fetchedGates or localScripts", pack)
+		if _, fetched := fetchedGates[pack]; !fetched {
+			t.Errorf("pack %s is in use but has no entry in fetchedGates", pack)
 		}
 	}
 }

@@ -71,7 +71,7 @@ jobs:
 
       - name: Install the bundle gate tools
         # The bundle pinned in .gates-pin puts its own tools first on PATH when the gates run.
-        run: bash scripts/gates.sh install core shell gha writing go logging
+        run: bash scripts/gates.sh install core shell gha writing go logging git-workflow core-logic
 
       - name: Fetch the trivy vulnerability database
         env:
@@ -82,15 +82,11 @@ jobs:
           echo "SC_TRIVY_CACHE_DIR=$SC_TRIVY_CACHE_DIR" >> "$GITHUB_ENV"
 
       - name: Run the pinned gates
-        run: bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging
+        run: bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging core-logic
 
       - name: Git workflow gate
         if: ${{ !cancelled() }}
         env:
           GITWF_PR_TITLE: ${{ github.event.pull_request.title }}
           GITWF_PR_BASE: ${{ github.base_ref }}
-        run: bash scripts/git-workflow-validate.sh
-
-      - name: Core-logic gate
-        if: ${{ !cancelled() }}
-        run: bash scripts/core-logic-validate.sh
+        run: bash scripts/gates.sh run git-workflow

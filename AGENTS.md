@@ -18,12 +18,12 @@ Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<d
 - A behavior change ships with a test that fails without it.
 - Never edit a limit or a config to make a run pass. Fix the code. A waiver goes in `.core-allow` with a reason.
 - There is no core baseline or waiver file. Do not add one.
-- The gate scripts are not in this repo. `scripts/gates.sh` fetches them at the commit in `.gates-pin` and checks every file against the bundle's SHA256SUMS. Change the pin with `bash scripts/gates.sh bump VERSION SHA`; never edit a gate. Only the git-workflow and core-logic scripts stay in `scripts/`, because the bundle does not ship them.
+- The gate scripts are not in this repo. `scripts/gates.sh` fetches them at the commit in `.gates-pin` and checks every file against the bundle's SHA256SUMS. Change the pin with `bash scripts/gates.sh bump VERSION SHA`; never edit a gate.
 
 ## Go rules
 
 - The Go gate is `bash scripts/gates.sh run go` (go mod verify, gofmt, go vet, golangci-lint, go test -race).
-- The dependency gate is `bash scripts/core-logic-validate.sh`. The contract is `.go-arch-lint.yml`: each package under `internal/` is one component, and a new import between components needs a line there. The core packages (`inference`, `schedule`) do no I/O; depguard in `.golangci.yml` enforces it.
+- The dependency gate is `bash scripts/gates.sh run core-logic`. The contract is `.go-arch-lint.yml`: each package under `internal/` is one component, and a new import between components needs a line there. The core packages (`inference`, `schedule`) do no I/O; depguard in `.golangci.yml` enforces it.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`. Compare with `errors.Is` and `errors.As`.
 - `ctx context.Context` is the first parameter. Use `http.NewRequestWithContext`.
 - Every goroutine has a way to stop and something waits for it. No `init()` functions.
