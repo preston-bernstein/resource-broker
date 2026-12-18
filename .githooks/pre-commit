@@ -5,7 +5,5 @@ set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
-# The shared gates come from the bundle pinned in .gates-pin. git-workflow and core-logic are not in the bundle.
-bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging
-bash scripts/git-workflow-validate.sh
-bash scripts/core-logic-validate.sh
+# The gates come from the bundle pinned in .gates-pin.
+bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging git-workflow core-logic
