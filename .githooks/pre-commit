@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs every gate that CI runs. Enable once per clone: git config core.hooksPath .githooks
-# Tool setup is in .ci/install-gate-tools.sh and, for the bundle gates, scripts/gates.sh install. Never commit with --no-verify.
+# The bundle installs its own tools: bash scripts/gates.sh install --matching. Never commit with --no-verify.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 # The gates come from the bundle pinned in .gates-pin.
-bash scripts/gates.sh run core gha shell go writing layout repo-governance supply-chain logging git-workflow core-logic
+bash scripts/gates.sh run --matching
