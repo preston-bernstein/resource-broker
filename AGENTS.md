@@ -4,7 +4,7 @@ last-reviewed: 2026-12-15
 
 Run the gates before you say a task is done. CI and `.githooks/pre-commit` run the same commands.
 Enable the hook once per clone: `git config core.hooksPath .githooks`. Never commit with `--no-verify`.
-Install the gate tools with `bash .ci/install-gate-tools.sh <dir>`, then put `<dir>/bin`, `<dir>/venv/bin` and `.ci/node_modules/.bin` on PATH.
+Install the gate tools with `bash scripts/gates.sh install --matching`, then run every matching gate with `bash scripts/gates.sh run --matching`.
 
 ## Core rules
 

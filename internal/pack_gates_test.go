@@ -26,17 +26,6 @@ var fetchedGates = map[string]string{
 	"core-logic":      "core-logic",
 }
 
-// gatesRunBy lists the gates named on `scripts/gates.sh run` lines of a file.
-func gatesRunBy(text string) map[string]bool {
-	found := map[string]bool{}
-	for _, m := range regexp.MustCompile(`scripts/gates\.sh"? run ([a-z -]+)`).FindAllStringSubmatch(text, -1) {
-		for _, gate := range strings.Fields(m[1]) {
-			found[gate] = true
-		}
-	}
-	return found
-}
-
 func readFromRoot(t *testing.T, rel string) string {
 	t.Helper()
 	b, err := fs.ReadFile(os.DirFS(".."), rel)
@@ -46,28 +35,54 @@ func readFromRoot(t *testing.T, rel string) string {
 	return string(b)
 }
 
-func TestThePinIsAFullCommitSHA(t *testing.T) {
-	if !regexp.MustCompile(`(?m)^GATES_SHA=[0-9a-f]{40}$`).MatchString(readFromRoot(t, ".gates-pin")) {
-		t.Error(".gates-pin needs GATES_SHA=<40-character commit SHA>")
+var (
+	pinPattern      = regexp.MustCompile(`(?m)^GATES_SHA=([0-9a-f]{40})$`)
+	reusablePattern = regexp.MustCompile(`uses:\s*preston-bernstein/ci-workflows/\.github/workflows/gates\.yml@([0-9a-f]{40})\b`)
+	hookPattern     = regexp.MustCompile(`scripts/gates\.sh"? run --matching\b`)
+)
+
+func pinnedSHA(t *testing.T) string {
+	t.Helper()
+	m := pinPattern.FindStringSubmatch(readFromRoot(t, ".gates-pin"))
+	if m == nil {
+		t.Fatal(".gates-pin needs GATES_SHA=<40-character commit SHA>")
 	}
+	return m[1]
+}
+
+func TestTheGateRunnerIsPresent(t *testing.T) {
+	pinnedSHA(t)
 	if _, err := os.Stat(filepath.Join("..", "scripts", "gates.sh")); err != nil {
 		t.Error("scripts/gates.sh is missing")
 	}
 }
 
-func TestEveryFetchedPackRunsInHookAndCI(t *testing.T) {
-	gates := map[string]string{
-		"pre-commit hook": readFromRoot(t, ".githooks/pre-commit"),
-		"ci workflow":     readFromRoot(t, ".github/workflows/ci.yml"),
+func TestTheHookRunsEveryMatchingGate(t *testing.T) {
+	if !hookPattern.MatchString(readFromRoot(t, ".githooks/pre-commit")) {
+		t.Error("the pre-commit hook does not run `gates.sh run --matching`")
 	}
-	for pack, gate := range fetchedGates {
-		if _, err := os.Stat(filepath.Join("..", "scripts", gate+"-validate.sh")); err == nil {
-			t.Errorf("%s pack: scripts/%s-validate.sh is a copy of a fetched gate: delete it", pack, gate)
-		}
-		for name, text := range gates {
-			if !gatesRunBy(text)[gate] {
-				t.Errorf("%s has no `scripts/gates.sh run %s` (%s pack)", name, gate, pack)
+}
+
+func TestCICallsTheReusableGatesWorkflowAtThePinnedCommit(t *testing.T) {
+	pinned := pinnedSHA(t)
+	found := 0
+	for _, workflow := range []string{"gates.yml", "ci.yml"} {
+		for _, m := range reusablePattern.FindAllStringSubmatch(readFromRoot(t, ".github/workflows/"+workflow), -1) {
+			found++
+			if m[1] != pinned {
+				t.Errorf("%s pins %s, but .gates-pin says %s", workflow, m[1], pinned)
 			}
+		}
+	}
+	if found == 0 {
+		t.Error("no workflow calls ci-workflows/.github/workflows/gates.yml")
+	}
+}
+
+func TestNoCopiedGateScriptRemains(t *testing.T) {
+	for _, gate := range fetchedGates {
+		if _, err := os.Stat(filepath.Join("..", "scripts", gate+"-validate.sh")); err == nil {
+			t.Errorf("scripts/%s-validate.sh is a stale copy: the bundle supplies it", gate)
 		}
 	}
 }

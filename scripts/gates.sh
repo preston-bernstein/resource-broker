@@ -9,14 +9,23 @@
 #                                       --tier hook|ci|nightly runs only the checks up to that tier (hook: under 5 s, for
 #                                       pre-commit; ci: the PR gate, the default; nightly: everything). A gate with no
 #                                       rule at or below TIER is skipped. The tier reaches the gate script as GATE_TIER.
+#   scripts/gates.sh run --matching [--tier TIER] [GATE...] [-- ARGS]   run the gate of every stack pack whose detect rule matches
+#                                       this repo (the rules come from the bundle's packs.json, generated from the packs), plus
+#                                       the GATEs named and the gates listed in .gates-extra. A matching pack with no gate in
+#                                       the bundle fails the run. A repo can add gates, never remove one: there is no opt-out.
+#                                       It also fails when a workflow's `uses: .../gates.yml@SHA` differs from the SHA in .gates-pin.
+#   scripts/gates.sh matching           print the gates `run --matching` would run, one per line, with the pack each comes from
+#   scripts/gates.sh install --matching [GATE...]   install the tools for those gates
 #   scripts/gates.sh bump VERSION SHA   write a new pin
 #   scripts/gates.sh adopt [--delete]   list (or git rm) the copied gate files the bundle replaces
 #
 # The bundle keeps each pack's files in a folder of their own (core/, logging/, writing/ and so on); gates.sh, MANIFEST.json,
 # SHA256SUMS, tiers.tsv and tools/ sit at the top. A bundle from before that layout is flat; both are found the same way.
 # GATE is one of: core gha go docker writing shell py layout repo-governance agent-safety supply-chain logging core-logic
-# performance git-workflow js ts k8s architecture. (js is the javascript-node pack, ts the typescript pack, k8s the
-# kubernetes-k3s pack.)
+# performance git-workflow js ts k8s architecture pg java react pods. (js is the javascript-node pack, ts the typescript pack,
+# k8s the kubernetes-k3s pack, pg the postgres pack, java the java-spring pack, react the react-frontend pack, pods the
+# architecture-boundaries pack.) `gates.sh matching` lists the gates of the bundle you pinned.
+# .gates-extra (repo root, optional): one gate name per line, `#` starts a comment. Those gates run in `--matching` too.
 # The pin is .gates-pin at the repo root: a ci-workflows commit SHA, never a branch. The bundle is cached in
 # ${GATES_HOME:-~/.cache/gates}/<sha>, so a gate runs offline after the first fetch. Every file is checked against the
 # bundle's SHA256SUMS before the cache is used. GATES_SHA overrides the pin (for a local test of a new bundle).
@@ -94,11 +103,10 @@ bundle_file() { # DIR FILE
   return 1
 }
 
+# A gate GATE is the bundle file GATE-validate.sh. A name the bundle has no such file for is refused when it runs.
 gate_script() {
-  case "$1" in
-    core | gha | go | docker | writing | shell | py | layout | repo-governance | agent-safety | supply-chain | logging | core-logic | performance | git-workflow | js | ts | k8s | architecture) printf '%s-validate.sh' "$1" ;;
-    *) die "unknown gate: $1 (core gha go docker writing shell py layout repo-governance agent-safety supply-chain logging core-logic performance git-workflow js ts k8s architecture)" 2 ;;
-  esac
+  grep -Eq '^[a-z][a-z0-9-]*$' <<<"$1" || die "unknown gate: $1 (a gate name is lowercase letters, digits and dashes; see gates.sh matching)" 2
+  printf '%s-validate.sh' "$1"
 }
 
 tier_rank() {
@@ -121,7 +129,7 @@ run_one() { # DIR GATE ARGS...
   local dir="$1" gate="$2" name script
   shift 2
   name="$(gate_script "$gate")" || exit $?
-  script="$(bundle_file "$dir" "$name")" || die "the bundle has no $name (is the pin from before this gate?)" 2
+  script="$(bundle_file "$dir" "$name")" || die "unknown gate $gate: the bundle has no $name (a misspelled name, or a pin from before this gate)" 2
   gate_in_tier "$dir" "$gate" "${GATE_TIER:-ci}" || {
     log "gate $gate: no rule in tier ${GATE_TIER:-ci} or below, skipped"
     return 0
@@ -130,38 +138,125 @@ run_one() { # DIR GATE ARGS...
   bash "$script" "$@"
 }
 
+# Print "PACK<TAB>GATE" for every pack that matches this repo. The rules are the bundle's packs.json.
+matching_rows() { # DIR
+  local matcher
+  matcher="$(bundle_file "$1" match-packs.py)" || die "the bundle has no match-packs.py: the pin is from before --matching (bump it)" 2
+  [ -f "$1/packs.json" ] || die "the bundle has no packs.json: the pin is from before --matching (bump it)" 2
+  need python3
+  python3 -I "$matcher" "$1/packs.json" "$ROOT"
+}
+
+# Print the gates of .gates-extra, one per line. A line that is not a bare gate name (a "-gate" to remove one, say) is an error.
+extra_gates() {
+  local line
+  [ -f "$ROOT/.gates-extra" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$line")"
+    [ -n "$line" ] || continue
+    grep -Eq '^[a-z][a-z0-9-]*$' <<<"$line" || die ".gates-extra: \"$line\" is not a gate name (it can add gates, never remove one)" 2
+    printf '%s\n' "$line"
+  done <"$ROOT/.gates-extra"
+}
+
+# Print the gates to run, each once and in order: matching packs first, then .gates-extra, then the GATEs given. A matching
+# pack with no gate fails the listing (exit 1) after naming every such pack.
+matching_gates() { # DIR GATE...
+  local rows missing
+  rows="$(matching_rows "$1")" || exit $?
+  shift
+  missing="$(awk -F '\t' '$2 == "-" { printf " %s", $1 }' <<<"$rows")"
+  [ -z "$missing" ] || die "no gate in the bundle for the matching pack(s):$missing (the gate must be added to the bundle; there is no skip)" 1
+  {
+    awk -F '\t' '{ print $2 }' <<<"$rows"
+    extra_gates
+    [ "$#" -eq 0 ] || printf '%s\n' "$@"
+  } | awk 'NF && !seen[$0]++'
+}
+
+cmd_matching() {
+  local rows
+  rows="$(matching_rows "$(fetch)")" || exit $?
+  printf '%s\n' "$rows"
+  ! grep -q "$(printf '\t')-\$" <<<"$rows" || die "a matching pack has no gate in the bundle (marked -); there is no skip" 1
+}
+
+# A repo that calls the shared gates.yml workflow pins it by commit SHA too. Renovate moves that SHA and .gates-pin together;
+# if only one moves, CI runs a different bundle than a local run does.
+check_workflow_pin() {
+  local pin line
+  [ -f "$ROOT/.gates-pin" ] || return 0
+  pin="$(pin_value GATES_SHA)"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    [ "${line##*@}" = "$pin" ] || die "the reusable workflow is pinned to a different commit than .gates-pin (${line%%:*}: ${line##*@}, pin $pin); bump both together" 2
+  done < <(grep -HoE 'preston-bernstein/ci-workflows/\.github/workflows/gates\.yml@[0-9a-f]{40}' "$ROOT"/.github/workflows/*.y*ml 2>/dev/null || true)
+}
+
 cmd_run() {
-  local dir gate status=0 code
+  local dir gate status=0 code matching=""
   local -a gates=()
-  if [ "${1:-}" = "--tier" ]; then
-    [ "$#" -ge 2 ] || die "usage: $PROG run [--tier TIER] GATE... [-- ARGS]" 2
-    tier_rank "$2" >/dev/null
-    export GATE_TIER="$2"
-    shift 2
-  fi
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
-    gates+=("$1")
+    case "$1" in
+      --tier)
+        [ "$#" -ge 2 ] || die "usage: $PROG run [--tier TIER] [--matching] GATE... [-- ARGS]" 2
+        tier_rank "$2" >/dev/null
+        export GATE_TIER="$2"
+        shift
+        ;;
+      --matching) matching=1 ;;
+      *) gates+=("$1") ;;
+    esac
     shift
   done
   [ "$#" -eq 0 ] || shift
-  [ "${#gates[@]}" -gt 0 ] || die "usage: $PROG run GATE... [-- ARGS]" 2
+  [ -n "$matching" ] || [ "${#gates[@]}" -gt 0 ] || die "usage: $PROG run [--tier TIER] [--matching] GATE... [-- ARGS]" 2
   dir="$(fetch)"
+  if [ -n "$matching" ]; then
+    local listed
+    check_workflow_pin
+    listed="$(matching_gates "$dir" ${gates[@]+"${gates[@]}"})" || exit $?
+    gates=()
+    while IFS= read -r gate; do gates+=("$gate"); done <<<"$listed"
+  fi
   cd "$ROOT"
   PATH="$CACHE/tools-$(basename "$dir")/bin:$PATH"
+  local failed=()
   for gate in "${gates[@]}"; do
     run_one "$dir" "$gate" "$@" || {
       code=$?
+      log "gate $gate failed (exit $code)"
+      failed+=("$gate($code)")
       [ "$status" -ne 0 ] || status=$code
     }
   done
+  if [ "${#failed[@]}" -eq 0 ]; then
+    log "gates: ${#gates[@]} of ${#gates[@]} passed"
+  else
+    log "gates: ${#failed[@]} of ${#gates[@]} failed: ${failed[*]}"
+  fi
   return "$status"
 }
 
 cmd_install() {
-  local dir
-  [ "$#" -gt 0 ] || die "usage: $PROG install GATE..." 2
+  local dir matching=""
+  local -a wanted=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --matching) matching=1 ;;
+      *) wanted+=("$1") ;;
+    esac
+    shift
+  done
+  [ -n "$matching" ] || [ "${#wanted[@]}" -gt 0 ] || die "usage: $PROG install [--matching] GATE..." 2
   dir="$(fetch)"
-  GATE_HOME="$CACHE/tools-$(basename "$dir")" bash "$dir/tools/install.sh" "$@" >/dev/null
+  if [ -n "$matching" ]; then
+    local listed gate
+    listed="$(matching_gates "$dir" ${wanted[@]+"${wanted[@]}"})" || exit $?
+    wanted=()
+    while IFS= read -r gate; do wanted+=("$gate"); done <<<"$listed"
+  fi
+  GATE_HOME="$CACHE/tools-$(basename "$dir")" bash "$dir/tools/install.sh" "${wanted[@]}" >/dev/null
 }
 
 cmd_path() { # [FILE]
@@ -195,9 +290,10 @@ main() {
     path) cmd_path "$@" ;;
     install) cmd_install "$@" ;;
     run) cmd_run "$@" ;;
+    matching) cmd_matching ;;
     bump) cmd_bump "$@" ;;
     adopt) cmd_adopt "$@" ;;
-    *) die "usage: $PROG fetch|path|install|run|bump|adopt (see the header of this script)" 2 ;;
+    *) die "usage: $PROG fetch|path|install|run|matching|bump|adopt (see the header of this script)" 2 ;;
   esac
 }
 
