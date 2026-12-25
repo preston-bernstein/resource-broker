@@ -17,6 +17,7 @@ jobs:
     # Runs every stack-pack gate whose detect rule matches this repo. The pack list comes from the bundle in .gates-pin.
     uses: preston-bernstein/ci-workflows/.github/workflows/gates.yml@e4a42d6de16b61e9e7ad6a932d8df90c1a56d98b # gates-v1.4.5
     with:
+      go-version: '1.26'
       timeout-minutes: 30
     permissions:
       contents: read
