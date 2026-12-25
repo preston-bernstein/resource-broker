@@ -13,4 +13,4 @@ jobs:
       contents: write
       pull-requests: write
       checks: read
-    uses: preston-bernstein/ci-workflows/.github/workflows/dependabot-automerge.yml@0b83b7459405a56a89539768652183e33b200f7e # v1.1
+    uses: preston-bernstein/ci-workflows/.github/workflows/dependabot-automerge.yml@9a36197bdd1e34338aae63131b69b8bd3d0874da # v1.4
