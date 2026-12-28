@@ -67,7 +67,8 @@ download() { # SHA DEST_DIR: the commit's tarball, unpacked, gates/ moved to DES
   local sha="$1" dest="$2"
   need curl
   need tar
-  curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 "$BASE_URL/$sha" -o "$tmp/bundle.tgz"
+  local max="${GATE_DOWNLOAD_MAX_S:-120}"
+  curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --retry-max-time "$max" --max-time "$max" "$BASE_URL/$sha" -o "$tmp/bundle.tgz"
   mkdir "$tmp/x"
   tar -xzf "$tmp/bundle.tgz" -C "$tmp/x"
   mv "$tmp/x"/*/gates "$dest"
