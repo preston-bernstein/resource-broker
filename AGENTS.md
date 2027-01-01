@@ -34,7 +34,7 @@ Install the gate tools with `bash scripts/gates.sh install --matching`, then run
 ## GitHub Actions rules
 
 - The workflow gate is `bash scripts/gates.sh run gha` (workflow-check.py, actionlint, zizmor).
-- Pin every `uses:` to a full 40-character SHA with the version in a trailing comment. Dependabot moves the pins.
+- Pin every `uses:` to a full 40-character SHA with the version in a trailing comment. Renovate moves the pins.
 - Set `permissions: contents: read` at the top. Raise it per job only where needed.
 - Pass `${{ github.event... }}` and `${{ inputs.x }}` through `env:`, never inside `run:`.
 - No `pull_request_target`. `actions/checkout` sets `persist-credentials: false`. Every job sets `timeout-minutes`.
